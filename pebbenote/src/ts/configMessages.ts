@@ -6,6 +6,8 @@ export type ConfigState = {
   // Empty when the default is used
   backendUrl: string;
   defaultUrl: string;
+  // Also when the notes can't be loaded
+  signedIn: boolean;
   // null when they can't be loaded
   notes: ConfigNote[] | null;
   // Set when the user has to sign in
@@ -25,6 +27,7 @@ export interface ConfigMessagesDeps {
   getStoredUrl(): string;
   setBaseUrl(url: string): void;
   isSignedIn(): boolean;
+  signOut(): void;
   // Whether the error means signing in again, signing out if it does
   handleAuthError(e: unknown): boolean;
   // The url to sign in at, null when it can't be started
@@ -58,6 +61,8 @@ async function load(deps: ConfigMessagesDeps): Promise<ConfigState> {
   return {
     backendUrl: deps.getStoredUrl(),
     defaultUrl: deps.defaultUrl,
+    // After the requests, a rejected session signs out
+    signedIn: deps.isSignedIn(),
     notes,
     signInUrl,
     // After the requests, those are what makes the phone ask the user
@@ -101,6 +106,12 @@ export async function handleConfigMessage(
   try {
     if (type === "load") return await load(deps);
     if (type === "save" && result) return await save(result, deps);
+    if (type === "signOut") {
+      deps.signOut();
+      // Makes the watch show that it has to sign in
+      deps.refresh();
+      return { ok: true };
+    }
     return { error: "Unknown message" };
   } catch (e) {
     console.error("Failed to handle config message", type, String(e));

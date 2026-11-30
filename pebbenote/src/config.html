@@ -37,6 +37,7 @@
 <br>
 <button id="save">Save</button>
 <button id="reset">Reset URL to default</button>
+<button id="signout" hidden>Sign out</button>
 </fieldset>
 <script>
   var returnTo = new URLSearchParams(location.search).get("return_to") || "pebblejs://close#";
@@ -98,6 +99,7 @@
     notes = state.notes;
     signInUrl = state.signInUrl;
     byId("url").placeholder = state.defaultUrl;
+    byId("signout").hidden = !state.signedIn;
     if (!keepEdits) {
       byId("url").value = state.backendUrl;
       pending = [];
@@ -259,6 +261,17 @@
     save(byId("url").value.trim());
   };
   byId("reset").onclick = function () { save(""); };
+  byId("signout").onclick = function () {
+    if (busy) return;
+    setBusy("Signing out...");
+    send({ type: "signOut" }).then(function () {
+      busy = false;
+      load(false);
+    }).catch(function (e) {
+      busy = false;
+      load(false, "Signing out failed: " + e.message + ".");
+    });
+  };
   byId("retry").onclick = function () { load(loaded); };
   if (window.Pebble && Pebble.sendMessage) {
     // Can come more than once

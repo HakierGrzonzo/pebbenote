@@ -32,6 +32,7 @@ function makeDeps(
     getStoredUrl: () => "",
     setBaseUrl: (url) => calls.push(`url ${url}`),
     isSignedIn: () => true,
+    signOut: () => calls.push("signOut"),
     handleAuthError: () => false,
     beginSignIn: async () => "https://auth.example.com/device",
     listNotes: async () => [NOTE],
@@ -56,6 +57,7 @@ describe("load", () => {
     assert.deepEqual(await load(makeDeps()), {
       backendUrl: "",
       defaultUrl: "https://default.example.com",
+      signedIn: true,
       notes: [NOTE],
       signInUrl: null,
       blocked: [],
@@ -64,6 +66,7 @@ describe("load", () => {
 
   test("signed out: the sign in url", async () => {
     const state = await load(makeDeps({ isSignedIn: () => false }));
+    assert.equal(state.signedIn, false);
     assert.equal(state.notes, null);
     assert.equal(state.signInUrl, "https://auth.example.com/device");
   });
@@ -71,9 +74,18 @@ describe("load", () => {
   const listNotes = () => Promise.reject(new Error("failed"));
 
   test("an ended session: the sign in url", async () => {
+    let signedIn = true;
     const state = await load(
-      makeDeps({ listNotes, handleAuthError: () => true }),
+      makeDeps({
+        listNotes,
+        isSignedIn: () => signedIn,
+        handleAuthError: () => {
+          signedIn = false;
+          return true;
+        },
+      }),
     );
+    assert.equal(state.signedIn, false);
     assert.equal(state.notes, null);
     assert.equal(state.signInUrl, "https://auth.example.com/device");
   });
@@ -94,6 +106,7 @@ describe("load", () => {
     );
     assert.equal(state.notes, null);
     assert.equal(state.signInUrl, null);
+    assert.equal(state.signedIn, true);
     assert.deepEqual(state.blocked, ["Internet/notes.example.com"]);
     // The request is what makes the phone ask
     assert.deepEqual(order, ["request", "check"]);
@@ -136,6 +149,13 @@ describe("save", () => {
     const refresh = () => new Promise(() => {});
     assert.deepEqual(await save(RESULT, makeDeps({ refresh })), { ok: true });
   });
+});
+
+test("signOut signs out, then updates the watch", async () => {
+  assert.deepEqual(await handleConfigMessage({ type: "signOut" }, makeDeps()), {
+    ok: true,
+  });
+  assert.deepEqual(calls, ["signOut", "refresh"]);
 });
 
 describe("other messages get an error", () => {

@@ -137,6 +137,7 @@ configPebble.addEventListener("configmessage", async (e) => {
       getStoredUrl,
       setBaseUrl,
       isSignedIn,
+      signOut,
       handleAuthError: (error) => {
         if (error instanceof ApiError && error.status === 401) signOut();
         return isAuthError(error);
