@@ -12,6 +12,7 @@ from .note_conflict_model import NoteConflictModel
 from .note_model import NoteModel
 from .note_update_model import NoteUpdateModel
 from .note_view_model import NoteViewModel
+from .share_link_model import ShareLinkModel
 from .validation_error import ValidationError
 from .validation_error_context import ValidationErrorContext
 
@@ -28,6 +29,7 @@ __all__ = (
     "NoteModel",
     "NoteUpdateModel",
     "NoteViewModel",
+    "ShareLinkModel",
     "ValidationError",
     "ValidationErrorContext",
 )
