@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { networkPermission } from "./permissions";
+import {
+  PermissionState,
+  PermissionWatcher,
+  blockedPermissions,
+  networkPermission,
+  queryPermission,
+} from "./permissions";
 
 describe("networkPermission", () => {
   const cases: [string, string | null][] = [
@@ -31,4 +37,97 @@ describe("networkPermission", () => {
   for (const [url, expected] of cases) {
     test(url, () => assert.equal(networkPermission(url), expected));
   }
+});
+
+describe("blockedPermissions", () => {
+  const urls = ["https://a.example.com/x", "https://b.example.com"];
+
+  function query(states: Record<string, PermissionState>) {
+    return async (permission: string) => states[permission];
+  }
+
+  test("lists the ones waiting for an answer and the denied ones", async () => {
+    assert.deepEqual(
+      await blockedPermissions(
+        urls,
+        query({
+          "Internet/a.example.com": "prompt",
+          "Internet/b.example.com": "denied",
+        }),
+      ),
+      ["Internet/a.example.com", "Internet/b.example.com"],
+    );
+  });
+
+  test("leaves out the granted ones", async () => {
+    assert.deepEqual(
+      await blockedPermissions(
+        urls,
+        query({
+          "Internet/a.example.com": "granted",
+          "Internet/b.example.com": "denied",
+        }),
+      ),
+      ["Internet/b.example.com"],
+    );
+  });
+
+  test("asks once for urls that need the same one", async () => {
+    const asked: string[] = [];
+    await blockedPermissions(
+      ["http://localhost:8000", "http://localhost:8080/realms/x"],
+      async (permission) => {
+        asked.push(permission);
+        return "granted";
+      },
+    );
+    assert.deepEqual(asked, ["LocalNetwork"]);
+  });
+
+  test("a failed check blocks nothing", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const failing = () => Promise.reject(new Error("no bridge"));
+    assert.deepEqual(await blockedPermissions(urls, failing), []);
+  });
+
+  test("a phone app without permissions blocks nothing", async () => {
+    const global = globalThis as { Pebble?: unknown };
+    global.Pebble = {};
+    try {
+      assert.equal(await queryPermission("LocalNetwork"), "granted");
+      assert.deepEqual(await blockedPermissions(urls), []);
+    } finally {
+      delete global.Pebble;
+    }
+  });
+});
+
+describe("PermissionWatcher", () => {
+  test("reports once allowed, and can wait again", async () => {
+    const answers = [["LocalNetwork"], [], []];
+    let allowed = 0;
+    const watcher = new PermissionWatcher({
+      blocked: async () => answers.shift()!,
+      onAllowed: () => allowed++,
+      sleep: async () => {},
+    });
+    await Promise.all([watcher.watch(), watcher.watch()]);
+    assert.equal(allowed, 1);
+    assert.equal(answers.length, 1);
+    await watcher.watch();
+    assert.equal(allowed, 2);
+  });
+
+  test("gives up after five minutes", async () => {
+    let waited = 0;
+    const watcher = new PermissionWatcher({
+      blocked: async () => ["LocalNetwork"],
+      onAllowed: () => assert.fail("not allowed"),
+      sleep: async (ms) => {
+        waited += ms;
+      },
+    });
+    await watcher.watch();
+    assert.equal(waited, 5 * 60 * 1000);
+  });
 });

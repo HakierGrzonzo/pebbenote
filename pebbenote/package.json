@@ -32,7 +32,8 @@
       "SignInRequired",
       "Status",
       "Processing",
-      "SwitchNote"
+      "SwitchNote",
+      "PermissionRequired"
     ],
     "resources": {
       "media": [

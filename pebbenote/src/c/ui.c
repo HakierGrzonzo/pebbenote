@@ -47,6 +47,13 @@ void display_sign_in(void) {
             FONT_KEY_GOTHIC_18_BOLD);
 }
 
+void display_permission_required(void) {
+  show_text("Permission needed\n"
+            "Open the Pebble app on your phone and allow pebbenote's "
+            "network access",
+            FONT_KEY_GOTHIC_18_BOLD);
+}
+
 void display_notes(void) {
   layer_set_hidden(text_layer_get_layer(s_output_layer), true);
   set_longer_text_hidden(true);

@@ -13,6 +13,7 @@ const keys = require("message_keys") as Record<string, number>;
 
 import { applyNoteChanges } from "./noteChanges";
 import { NoteSync } from "./noteSync";
+import { PermissionWatcher, blockedPermissions } from "./permissions";
 import { addShareUrls } from "./shareLinks";
 import {
   ConfigNote,
@@ -22,6 +23,7 @@ import {
   isValidUrl,
   setBaseUrl,
 } from "./config";
+import { ISSUER } from "./env";
 
 function makeClient() {
   return new AppClient({ BASE: getBaseUrl(), TOKEN: getAccessToken });
@@ -34,11 +36,31 @@ function isAuthError(e: unknown) {
   );
 }
 
-// The watch shows sign in directions for SignInRequired, text otherwise
-function sendFailure(e: unknown) {
+function missingPermissions() {
+  return blockedPermissions([getBaseUrl(), ISSUER]);
+}
+
+const permissionWatcher = new PermissionWatcher({
+  blocked: missingPermissions,
+  onAllowed: () => sync.refresh(),
+});
+
+// The watch shows directions for SignInRequired and PermissionRequired, text
+// otherwise
+async function sendFailure(e: unknown) {
   if (e instanceof ApiError && e.status === 401) signOut();
-  if (isAuthError(e)) PebbleTS.sendAppMessage({ SignInRequired: 1 });
-  else PebbleTS.sendAppMessage({ Status: "Backend unreachable" });
+  if (isAuthError(e)) {
+    PebbleTS.sendAppMessage({ SignInRequired: 1 });
+    return;
+  }
+  // A blocked request fails like any network error. An ApiError has a
+  // response, so it wasn't blocked.
+  if (!(e instanceof ApiError) && (await missingPermissions()).length > 0) {
+    PebbleTS.sendAppMessage({ PermissionRequired: 1 });
+    permissionWatcher.watch();
+    return;
+  }
+  PebbleTS.sendAppMessage({ Status: "Backend unreachable" });
 }
 
 function encodeNote(note: string) {
