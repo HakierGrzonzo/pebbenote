@@ -192,6 +192,13 @@ static void handle_inbox(DictionaryIterator *iter) {
     return;
   }
 
+  // Select still works, dictating again is a way to retry
+  if (dict_find(iter, MESSAGE_KEY_PermissionRequired) != NULL) {
+    ui_set_processing(false);
+    display_permission_required();
+    return;
+  }
+
   // A note sent before the queued deletes would bring deleted lines back.
   // The phone sends a fresh note after it applies the batch.
   if (s_pending_count > 0) {

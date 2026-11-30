@@ -24,8 +24,8 @@ static void show_text(char *text, const char *font_key) {
   layer_set_hidden(layer, false);
   set_longer_text_hidden(true);
 
-  layer_set_frame(layer, GRect(s_bounds.origin.x, s_bounds.size.h / 2 - 24, s_bounds.size.w,
-                               s_bounds.size.h / 3));
+  // All the height there is, text that doesn't fit isn't measured
+  layer_set_frame(layer, s_bounds);
   strncpy(s_last_text, text, sizeof(s_last_text) - 1);
 
   text_layer_set_text_alignment(s_output_layer, GTextAlignmentCenter);
@@ -33,9 +33,12 @@ static void show_text(char *text, const char *font_key) {
   text_layer_set_text(s_output_layer, s_last_text);
 
   GSize text_size = text_layer_get_content_size(s_output_layer);
-  layer_set_frame(layer,
-                  GRect(s_bounds.origin.x, s_bounds.size.h / 2 - 24, s_bounds.size.w, text_size.h));
-  scroll_layer_set_content_size(s_scroll_layer, text_size);
+  // The measured height cuts off the descenders of the last line
+  int16_t height = min(text_size.h + 6, s_bounds.size.h);
+  // Longer text is centered, it wouldn't fit below the usual place
+  int16_t y = min(s_bounds.size.h / 2 - 24, (s_bounds.size.h - height) / 2);
+  layer_set_frame(layer, GRect(0, y, s_bounds.size.w, height));
+  scroll_layer_set_content_size(s_scroll_layer, s_bounds.size);
 }
 
 void display_text(char *text) { show_text(text, FONT_KEY_GOTHIC_28); }
@@ -44,6 +47,13 @@ void display_sign_in(void) {
   show_text("Sign in required\n"
             "Open the Pebble app on your phone, open pebbenote settings and "
             "tap the sign in link",
+            FONT_KEY_GOTHIC_18_BOLD);
+}
+
+void display_permission_required(void) {
+  show_text("Permission needed\n"
+            "Open the Pebble app on your phone and allow pebbenote's "
+            "network access",
             FONT_KEY_GOTHIC_18_BOLD);
 }
 
@@ -107,12 +117,17 @@ void scroll_to_selected_note(void) {
 static void window_load(Window *window) {
   Layer *window_layer = window_get_root_layer(window);
   GRect window_bounds = layer_get_bounds(window_layer);
-  // Content coordinates are relative to the scroll layer, which sits below the status bar
-  s_bounds = GRect(0, 0, window_bounds.size.w, window_bounds.size.h - STATUS_BAR_LAYER_HEIGHT);
+  // Below the status bar. On round screens the largest part where the edge
+  // doesn't cut off the corners, which is below the status bar as well.
+  GRect scroll_frame = PBL_IF_ROUND_ELSE(
+      grect_inset(window_bounds, GEdgeInsets(window_bounds.size.h / 6, window_bounds.size.w / 8)),
+      GRect(0, STATUS_BAR_LAYER_HEIGHT, window_bounds.size.w,
+            window_bounds.size.h - STATUS_BAR_LAYER_HEIGHT));
+  // Content coordinates are relative to the scroll layer
+  s_bounds = GRect(0, 0, scroll_frame.size.w, scroll_frame.size.h);
   GRect content_size =
       GRect(s_bounds.origin.x, s_bounds.origin.y, s_bounds.size.w, s_bounds.size.h * 4);
-  GRect scroll_content_size = GRect(0, STATUS_BAR_LAYER_HEIGHT, s_bounds.size.w, s_bounds.size.h);
-  s_scroll_layer = scroll_layer_create(scroll_content_size);
+  s_scroll_layer = scroll_layer_create(scroll_frame);
 
   layer_add_child(window_layer, scroll_layer_get_layer(s_scroll_layer));
 

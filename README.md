@@ -23,7 +23,7 @@ Requirements:
 - python
 - node
 - docker
-- pebble sdk
+- pebble sdk 4.44 or newer, with pebble-tool 5.1.0 or newer
 
 Ollama (0.35 or newer, for decision models) must run on the host with the
 models pulled: `ollama pull gemma4:e4b` and `ollama pull tev1:0.8b`.
@@ -64,6 +64,18 @@ settings and sign-in. Building rewrites `uuid`/`displayName` in `package.json`, 
 run `npm run build:prod` (or `npm run use-env prod`) before committing. Override
 the urls for a one-off build with `PEBBENOTE_BACKEND_URL` / `PEBBENOTE_ISSUER`.
 `localhost` only works in the emulator; a real phone needs an `https://` url.
+
+The phone only lets the app reach the hosts in `usesPermissions` in `package.json`.
+Building generates it from the environment's urls, don't edit it by hand. For another
+backend url set in the app's settings, the phone asks on the first request, which
+fails until it is allowed. The emulator doesn't block anything, `pebble logs` warns
+about requests the phone would refuse.
+
+The settings page is `pebbenote/src/config.html`, bundled into the app (`configPage`).
+It has no access to the backend, it sends messages to the app's phone side
+(`src/ts/configMessages.ts`). `pebble emu-app-config` opens it in the emulator. It
+needs a Pebble app with config pages: they are on for everyone since 2.0.0, and were
+part of an opt-in preview in 1.16 to 1.18. Older ones can't open the settings.
 
 `pebbenote/scripts/screenshots.sh [platform...]` retakes the screenshots in
 `pebbenote/screenshots/` on the emulators, signed in to the local stack as `dev`.
