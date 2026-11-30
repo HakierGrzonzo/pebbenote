@@ -12,6 +12,8 @@ from .config import settings
 from .instructions.router import instruction_router
 from .notes.exceptions import NoteDoesNotExist
 from .notes.router import note_router
+from .sharing.exceptions import InvalidShareLink
+from .sharing.router import invalid_share_link_handler, shared_router
 from .telemetry import setup_telemetry
 from .versioning import VersionConflict
 from .worker import broker
@@ -75,6 +77,10 @@ async def version_conflict_handler(request: Request, exc: VersionConflict):
     )
 
 
+app.add_exception_handler(InvalidShareLink, invalid_share_link_handler)
+
 app.include_router(note_router, dependencies=[Depends(get_current_user)])
 app.include_router(action_router, dependencies=[Depends(get_current_user)])
 app.include_router(instruction_router, dependencies=[Depends(get_current_user)])
+# No login, the signed link in the URL is what gives access
+app.include_router(shared_router)

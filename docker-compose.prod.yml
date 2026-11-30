@@ -18,6 +18,7 @@ x-be-env: &be-env
   OIDC_ISSUER: ${OIDC_ISSUER:?}
   OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/realms/pebbenote/protocol/openid-connect/certs}
   OIDC_AUDIENCE: "pebbenote-be"
+  SHARE_LINK_SECRET: ${SHARE_LINK_SECRET:?}
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-lgtm:4318"
 
 services:

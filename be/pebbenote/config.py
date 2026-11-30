@@ -1,5 +1,7 @@
+import secrets
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings
 
 type AiProviderKinds = Literal["Ollama", "OpenAI", "Null"]
@@ -42,6 +44,14 @@ class AppSettings(BaseSettings):
     ACTION_STALE_SECONDS: float = 180
     # How many past revisions of the note the LLM sees, for undo and context
     HISTORY_REVISIONS: int = 10
+
+    # Signs the links to shared notes, changing it cancels all of them. There
+    # is no fixed default, anyone could sign links with it. The random one
+    # only lasts until the process restarts.
+    SHARE_LINK_SECRET: str = Field(
+        default_factory=lambda: secrets.token_hex(32), min_length=32
+    )
+    SHARE_LINK_DAYS: int = 7
 
 
 settings = AppSettings()
