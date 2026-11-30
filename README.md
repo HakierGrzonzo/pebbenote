@@ -8,6 +8,7 @@ A simple, ollama powered note taking app for the pebble smartwatch!
     - Ollama for transforming your dictated ramblings into nicely formatted notes
     - Standing instructions ("always sort the grocery list by aisle") are 
       detected by a decision model and stored per user
+    - Notes can be shared with a link, viewed in a browser without an account
 - A pebble watchapp that can view a note and supports dictation on `select` key press
     - Written in C, TS and uses a generated OpenAPI client!
 
@@ -95,6 +96,13 @@ The backend connects as `pebbenote_app`, a role the migrations create with
 `POSTGRES_APP_PASSWORD` from the env file. Row level security limits it to
 the signed-in user's rows. To change the password, set it and run the
 migrations again, or `ALTER ROLE` by hand.
+
+`SHARE_LINK_SECRET` signs the links to shared notes (`openssl rand -hex 32`),
+the stack doesn't start without it. Anyone with a link can view its note
+without signing in, until it expires after 7 days or the note is deleted.
+Links can't be cancelled one by one, changing the secret cancels them all. They
+are opened at `/shared/` on the backend, so a reverse proxy must not ask for a
+login there. They also show up in the access logs and traces in Grafana.
 
 Grafana with the backend's telemetry is published on `GRAFANA_PORT` (default
 3000), meant to be put behind a reverse proxy on the LAN.

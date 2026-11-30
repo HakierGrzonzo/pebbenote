@@ -22,6 +22,7 @@ export type { NoteConflictModel } from "./models/NoteConflictModel";
 export type { NoteModel } from "./models/NoteModel";
 export type { NoteUpdateModel } from "./models/NoteUpdateModel";
 export type { NoteViewModel } from "./models/NoteViewModel";
+export type { ShareLinkModel } from "./models/ShareLinkModel";
 export type { ValidationError } from "./models/ValidationError";
 
 export { ActionsService } from "./services/ActionsService";

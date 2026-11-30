@@ -24,6 +24,7 @@ pebbenote               # edit the default note
 pebbenote <note_id>     # edit a specific note
 pebbenote list          # list notes (* = default)
 pebbenote delete [id]   # delete a note (default note without an id; -y skips the prompt)
+pebbenote share [id]    # print a link to view a note (default note without an id)
 pebbenote instructions  # edit the standing instructions as a list
 pebbenote action <text> # ask the assistant to change the default note (--note <id> for another)
 pebbenote login         # force a new login
@@ -34,6 +35,8 @@ pebbenote > note.md     # piped output prints the note instead of opening the ed
 `pebbenote instructions` opens the standing instructions (the ones the assistant follows on every note) as a list, one `- ` item each. Add, reword or delete items; the saved list replaces the stored one, and the backend then applies it in the background to every note. `--no-apply` only saves the list. Piped, it prints the list.
 
 `pebbenote delete <id>` shows the note's first line and asks before deleting it. Deleting the default note makes the oldest remaining note the default. Without a terminal to ask on it needs `--yes`.
+
+`pebbenote share` prints a link to view the note in a browser, without an account. Anyone with the link sees the note as it is when they open it, until the link expires (after 7 days, unless the backend is set up differently) or the note is deleted. A link can't be cancelled on its own. Only the link goes to stdout, so `pebbenote share | wl-copy` copies it.
 
 `pebbenote action add oat milk` sends the action to the assistant and prints the updated note. If the assistant takes longer than the backend waits, the CLI says so and quits; the note is updated in the background.
 

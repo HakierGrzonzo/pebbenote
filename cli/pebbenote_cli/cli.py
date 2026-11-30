@@ -17,6 +17,7 @@ from pebbenote_cli.client.api.notes import (
     edit_note_by_id,
     get_note_by_id,
     list_notes,
+    share_note,
 )
 from pebbenote_cli.client.models import (
     ActionAcceptedModel,
@@ -106,6 +107,17 @@ def cmd_list(config, _args):
     for note in api.call(config, list_notes):
         marker = "*" if note.is_default else " "
         print(f"{marker} {note.note_id}  {note.title}")
+
+
+def cmd_share(config, args):
+    link = api.call(config, share_note, note_id=args.note_id)
+    print(
+        "Anyone with this link can view the note until "
+        f"{link.expires_at.astimezone():%Y-%m-%d %H:%M}.",
+        file=sys.stderr,
+    )
+    # Only the link, to pipe it to the clipboard
+    print(f"{config.backend_url}{link.path}")
 
 
 def cmd_instructions(config, args):
@@ -207,6 +219,11 @@ def main():
         "-y", "--yes", action="store_true", help="do not ask for confirmation"
     )
     delete.set_defaults(func=cmd_delete)
+    share = sub.add_parser("share", help="make a link anyone can view a note with")
+    share.add_argument(
+        "note_id", nargs="?", default="default"
+    ).completer = complete_note_ids
+    share.set_defaults(func=cmd_share)
     instructions = sub.add_parser(
         "instructions", help="edit the standing instructions, one per list item"
     )

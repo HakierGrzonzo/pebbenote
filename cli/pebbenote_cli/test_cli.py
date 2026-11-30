@@ -1,6 +1,6 @@
 import io
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime
+from datetime import UTC, datetime
 from unittest import TestCase, mock
 from uuid import UUID
 
@@ -12,6 +12,7 @@ from .client.api.notes import (
     edit_note_by_id,
     get_note_by_id,
     list_notes,
+    share_note,
 )
 from .client.models import (
     ActionAcceptedModel,
@@ -23,6 +24,7 @@ from .client.models import (
     NoteModel,
     NoteUpdateModel,
     NoteViewModel,
+    ShareLinkModel,
 )
 from .config import Config
 from .errors import CliError, ConflictError
@@ -432,6 +434,24 @@ class MainTestCase(TestCase):
 
         self.assertIn("--yes", ctx.exception.code)
         self.assertEqual(self.call.call_count, 1)
+
+    def test_share_prints_only_the_link_to_stdout(self):
+        self.call.return_value = ShareLinkModel(
+            path="/shared/token", expires_at=datetime(2026, 1, 8, 12, tzinfo=UTC)
+        )
+        stdout, stderr = self.run_cli("share", "abc")
+
+        self.call.assert_called_once_with(CONFIG, share_note, note_id="abc")
+        self.assertEqual(stdout, "http://backend/shared/token\n")
+        self.assertIn("Anyone with this link can view the note until 2026-01-", stderr)
+
+    def test_share_defaults_to_default_note(self):
+        self.call.return_value = ShareLinkModel(
+            path="/shared/token", expires_at=datetime(2026, 1, 8, 12, tzinfo=UTC)
+        )
+        self.run_cli("share")
+
+        self.call.assert_called_once_with(CONFIG, share_note, note_id="default")
 
     def test_cli_error_exits_with_message(self):
         self.call.side_effect = CliError("boom")
