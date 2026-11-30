@@ -20,12 +20,6 @@ export function setBaseUrl(url: string) {
   }
 }
 
-export function isValidUrl(url: string) {
-  return /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)([:/]|$))\S*$/.test(
-    url,
-  );
-}
-
 export type ConfigNote = {
   note_id: string;
   title: string;

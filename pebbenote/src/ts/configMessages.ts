@@ -1,4 +1,5 @@
-import { isValidUrl, type ConfigNote, type ConfigResult } from "./config";
+// Types only: config.ts needs the generated env.ts, which tests run without
+import type { ConfigNote, ConfigResult } from "./config";
 
 // What the config page (src/config.html) shows
 export type ConfigState = {
@@ -33,6 +34,12 @@ export interface ConfigMessagesDeps {
   blocked(): Promise<string[]>;
   // Updates the watch
   refresh(): unknown;
+}
+
+function isValidUrl(url: string) {
+  return /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)([:/]|$))\S*$/.test(
+    url,
+  );
 }
 
 async function load(deps: ConfigMessagesDeps): Promise<ConfigState> {
