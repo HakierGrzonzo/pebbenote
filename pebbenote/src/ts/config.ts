@@ -26,6 +26,9 @@ export type ConfigNote = {
   note_id: string;
   title: string;
   is_default: boolean;
+  // null when the link could not be made
+  share_url: string | null;
+  share_expires_at: string | null;
 };
 
 export type ConfigResult = {
@@ -64,6 +67,9 @@ function buildConfigPage(
   .row { display: flex; align-items: center; gap: 8px; }
   .row label { flex: 1; }
   .row button { margin-top: 0; padding: 4px 10px; font-size: 14px; }
+  .share { margin: 0 0 12px; }
+  .share button { margin: 8px 12px 0 0; padding: 4px 10px; font-size: 14px; }
+  .share p { margin: 8px 0 0; font-size: 14px; color: #ccc; }
   .deleted label { text-decoration: line-through; color: #999; }
 </style>
 </head>
@@ -93,6 +99,8 @@ function buildConfigPage(
   }
   var pending = [];
   var deleted = [];
+  // The note whose link is shown
+  var sharedId = null;
   var defaultId = null;
   var initialDefault = null;
   (notes || []).forEach(function (n) { if (n.is_default) { defaultId = initialDefault = n.note_id; } });
@@ -101,6 +109,39 @@ function buildConfigPage(
     var first = (text.split("\\n")[0] || "").trim() || "(empty)";
     return (first.length > 40 ? first.slice(0, 40) + "…" : first) + suffix;
   }
+  // The page is a data: url, where navigator.clipboard may be missing
+  function shareBox(note) {
+    var box = document.createElement("div");
+    box.className = "share";
+    var input = document.createElement("input");
+    input.type = "text";
+    input.readOnly = true;
+    input.value = note.share_url;
+    function select() {
+      input.focus();
+      input.setSelectionRange(0, input.value.length);
+    }
+    input.onclick = select;
+    var copy = document.createElement("button");
+    copy.textContent = "Copy";
+    copy.onclick = function () {
+      select();
+      var copied = false;
+      try { copied = document.execCommand("copy"); } catch (e) {}
+      // The link stays selected to copy it by hand
+      copy.textContent = copied ? "Copied" : "Copy the selected link";
+    };
+    var open = document.createElement("a");
+    open.href = note.share_url;
+    open.target = "_blank";
+    open.rel = "noreferrer";
+    open.textContent = "Open";
+    var info = document.createElement("p");
+    info.textContent = "Anyone with this link can view the note until " +
+      new Date(note.share_expires_at).toLocaleString() + ".";
+    [input, copy, open, info].forEach(function (e) { box.appendChild(e); });
+    return { element: box, select: select };
+  }
   function render() {
     var box = document.getElementById("notes");
     box.textContent = "";
@@ -108,7 +149,7 @@ function buildConfigPage(
       box.textContent = signInUrl ? "Sign in to see notes." : "Backend unreachable - notes unavailable.";
       return;
     }
-    var rows = notes.map(function (n) { return { id: n.note_id, text: label(n.title, "") }; })
+    var rows = notes.map(function (n) { return { id: n.note_id, text: label(n.title, ""), note: n }; })
       .concat(pending.map(function (t, i) { return { id: "new:" + i, text: label(t, " (new)") }; }));
     rows.forEach(function (r) {
       var isDeleted = deleted.indexOf(r.id) >= 0;
@@ -124,6 +165,16 @@ function buildConfigPage(
       l.appendChild(radio);
       l.appendChild(document.createTextNode(" " + r.text + (r.id === defaultId ? " - default" : "")));
       row.appendChild(l);
+      var canShare = r.note && r.note.share_url && !isDeleted;
+      if (canShare) {
+        var share = document.createElement("button");
+        share.textContent = "Share";
+        share.onclick = function () {
+          sharedId = sharedId === r.id ? null : r.id;
+          render();
+        };
+        row.appendChild(share);
+      }
       if (r.id.indexOf("new:") !== 0) {
         var del = document.createElement("button");
         del.textContent = isDeleted ? "Undo" : "Delete";
@@ -140,6 +191,11 @@ function buildConfigPage(
         row.appendChild(del);
       }
       box.appendChild(row);
+      if (canShare && sharedId === r.id) {
+        var shared = shareBox(r.note);
+        box.appendChild(shared.element);
+        shared.select();
+      }
     });
   }
   function done(url) {

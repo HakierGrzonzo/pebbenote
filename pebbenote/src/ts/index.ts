@@ -13,6 +13,7 @@ const keys = require("message_keys") as Record<string, number>;
 
 import { applyNoteChanges } from "./noteChanges";
 import { NoteSync } from "./noteSync";
+import { addShareUrls } from "./shareLinks";
 import {
   ConfigNote,
   ConfigResult,
@@ -67,7 +68,8 @@ Pebble.addEventListener("showConfiguration", async () => {
   let signInUrl: string | null = null;
   if (isSignedIn()) {
     try {
-      notes = await makeClient().notes.listNotes();
+      const api = makeClient().notes;
+      notes = await addShareUrls(await api.listNotes(), api, getBaseUrl());
     } catch (e) {
       console.error("Failed to list notes", String(e));
       if (isAuthError(e)) {
