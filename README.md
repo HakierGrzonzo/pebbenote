@@ -71,6 +71,12 @@ backend url set in the app's settings, the phone asks on the first request, whic
 fails until it is allowed. The emulator doesn't block anything, `pebble logs` warns
 about requests the phone would refuse.
 
+The settings page is `pebbenote/src/config.html`, bundled into the app (`configPage`).
+It has no access to the backend, it sends messages to the app's phone side
+(`src/ts/configMessages.ts`). `pebble emu-app-config` opens it in the emulator. It
+needs a Pebble app with config pages: they are on for everyone since 2.0.0, and were
+part of an opt-in preview in 1.16 to 1.18. Older ones can't open the settings.
+
 `pebbenote/scripts/screenshots.sh [platform...]` retakes the screenshots in
 `pebbenote/screenshots/` on the emulators, signed in to the local stack as `dev`.
 `pebbenote/scripts/publish.sh "<release notes>"` publishes a live release to the

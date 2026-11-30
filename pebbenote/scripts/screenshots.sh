@@ -83,7 +83,7 @@ done
 npm run build:dev
 
 # Opens the config page, which is where the app starts a device sign-in, and
-# approves it if the page offers one. Fails when it had to sign in, so the
+# approves it if the app offers one. Fails when it had to sign in, so the
 # caller checks again once the app got its tokens. The BROWSER hook saves the
 # page pebble writes instead of opening it.
 open_config() {
@@ -106,12 +106,21 @@ open_config() {
   fi
   # pebble's page only redirects to the config page pypkjs serves, with a
   # return_to url that pebble waits on until the page is closed
-  local page_url close_url sign_in_url
+  local page_url close_url state sign_in_url
   page_url=$(grep -oE 'URL=[^"]*' "$page" | cut -d= -f2-)
   close_url=$(jq -rn --arg u "$page_url" \
     '$u | capture("return_to=(?<r>[^&]*)").r | gsub("%3A"; ":") | gsub("%2F"; "/") | gsub("%3F"; "?")')
-  sign_in_url=$(curl -sf "${page_url%%\?*}" |
-    sed -nE 's/^ *var signInUrl = (.*);$/\1/p' | jq -r '. // empty')
+  # What the page asks the app for when it opens
+  if ! state=$(node "$APP_DIR/scripts/config-message.mjs" "${page_url%%\?*}" \
+    '{"type":"load"}') ||
+    ! jq -e '.notes != null or .signInUrl != null' <<<"$state" >/dev/null; then
+    echo "The $platform app has neither notes nor a sign in: ${state:-no answer}" >&2
+    curl -sf "$close_url" >/dev/null || true
+    wait "$config_pid" || true
+    config_pid=""
+    return 1
+  fi
+  sign_in_url=$(jq -r '.signInUrl // empty' <<<"$state")
   if [ -n "$sign_in_url" ]; then
     "$REPO/keycloak/approve-device.sh" "$sign_in_url" "$USERNAME" "$PASSWORD"
   fi

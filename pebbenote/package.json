@@ -48,6 +48,7 @@
     "capabilities": [
       "configurable"
     ],
+    "configPage": "src/config.html",
     "usesPermissions": [
       {
         "name": "Internet",

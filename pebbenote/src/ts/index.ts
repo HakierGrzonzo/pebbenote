@@ -1,5 +1,6 @@
 import { ApiError, AppClient } from "./api";
 import {
+  type DeviceFlow,
   NotSignedInError,
   getAccessToken,
   isSignedIn,
@@ -15,14 +16,8 @@ import { applyNoteChanges } from "./noteChanges";
 import { NoteSync } from "./noteSync";
 import { PermissionWatcher, blockedPermissions } from "./permissions";
 import { addShareUrls } from "./shareLinks";
-import {
-  ConfigNote,
-  ConfigResult,
-  configPageUrl,
-  getBaseUrl,
-  isValidUrl,
-  setBaseUrl,
-} from "./config";
+import { DEFAULT_BASE, getBaseUrl, getStoredUrl, setBaseUrl } from "./config";
+import { handleConfigMessage, type ConfigReply } from "./configMessages";
 import { ISSUER } from "./env";
 
 function makeClient() {
@@ -85,69 +80,77 @@ const sync = new NoteSync({
   onFailure: sendFailure,
 });
 
-Pebble.addEventListener("showConfiguration", async () => {
-  let notes: ConfigNote[] | null = null;
-  let signInUrl: string | null = null;
-  if (isSignedIn()) {
-    try {
-      const api = makeClient().notes;
-      notes = await addShareUrls(await api.listNotes(), api, getBaseUrl());
-    } catch (e) {
-      console.error("Failed to list notes", String(e));
-      if (isAuthError(e)) {
-        if (e instanceof ApiError) signOut();
-        signInUrl = await beginSignIn();
-      }
-    }
-  } else {
-    signInUrl = await beginSignIn();
-  }
-  Pebble.openURL(configPageUrl(notes, signInUrl));
-});
+// A sign in the user hasn't finished yet, reopening the page shows the same one
+let pendingSignIn: Promise<string | null> | null = null;
 
-// Returns the url the user has to open to approve this device. Polling
-// continues in the background and refreshes the note once approved.
-async function beginSignIn(): Promise<string | null> {
+// Returns the url the user has to open to approve this device
+function beginSignIn(): Promise<string | null> {
+  pendingSignIn ??= startSignIn();
+  return pendingSignIn;
+}
+
+// Polling continues in the background. Once approved it refreshes the note
+// and tells the config page.
+async function startSignIn(): Promise<string | null> {
   try {
     const flow = await startDeviceFlow();
-    pollDeviceFlow(flow).then((signedIn) => {
-      if (signedIn) sync.refresh();
-    });
+    waitForSignIn(flow);
     return flow.verification_uri_complete;
   } catch (e) {
     console.error("Failed to start sign in", String(e));
+    pendingSignIn = null;
     return null;
   }
 }
 
-// pkts typings omit the config-page close event
-type WebViewClosedEvent = { type: "webviewclosed"; response?: string };
-
-(
-  Pebble.addEventListener as (
-    event: "webviewclosed",
-    callback: (e: WebViewClosedEvent) => void,
-  ) => void
-)("webviewclosed", async (e) => {
-  if (!e.response) return;
+async function waitForSignIn(flow: DeviceFlow) {
+  let signedIn = false;
   try {
-    const result: ConfigResult = JSON.parse(decodeURIComponent(e.response));
-    const { backendUrl } = result;
-    if (backendUrl && !isValidUrl(backendUrl)) {
-      console.error("Invalid backend url", backendUrl);
-      return;
-    }
-    setBaseUrl(backendUrl || "");
-    try {
-      await applyNoteChanges(makeClient().notes, result);
-    } catch (err) {
-      console.error("Failed to apply note changes", String(err));
-    }
-  } catch (err) {
-    console.error("Bad config response", String(err));
-    return;
+    signedIn = await pollDeviceFlow(flow);
+  } catch (e) {
+    console.error("Failed to finish sign in", String(e));
   }
+  pendingSignIn = null;
+  if (!signedIn) return;
+  configPebble.sendConfigMessage?.({ type: "signedIn" });
   await sync.refresh();
+}
+
+// pkts typings omit the config page messages. Phone apps without them don't
+// have sendConfigMessage.
+type ConfigMessageEvent = {
+  data: unknown;
+  respond(reply: ConfigReply): void;
+};
+const configPebble = Pebble as unknown as {
+  addEventListener(
+    event: "configmessage",
+    callback: (e: ConfigMessageEvent) => void,
+  ): void;
+  sendConfigMessage?(message: unknown): void;
+};
+
+configPebble.addEventListener("configmessage", async (e) => {
+  e.respond(
+    await handleConfigMessage(e.data, {
+      defaultUrl: DEFAULT_BASE,
+      getStoredUrl,
+      setBaseUrl,
+      isSignedIn,
+      handleAuthError: (error) => {
+        if (error instanceof ApiError && error.status === 401) signOut();
+        return isAuthError(error);
+      },
+      beginSignIn,
+      listNotes: async () => {
+        const api = makeClient().notes;
+        return addShareUrls(await api.listNotes(), api, getBaseUrl());
+      },
+      applyChanges: (result) => applyNoteChanges(makeClient().notes, result),
+      blocked: missingPermissions,
+      refresh: () => sync.refresh(),
+    }),
+  );
 });
 
 Pebble.addEventListener("ready", async () => {
