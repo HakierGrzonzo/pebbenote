@@ -1,3 +1,5 @@
+import ipaddr from "ipaddr.js";
+
 // The phone only lets the app reach hosts covered by a permission, declared in
 // usesPermissions (see scripts/use-env.mjs) or approved on the first request.
 
@@ -14,28 +16,25 @@ function hostOf(url: string): string | null {
     .replace(/\.$/, "");
 }
 
-function isLocalIpv4(host: string) {
-  if (!/^\d+\.\d+\.\d+\.\d+$/.test(host)) return false;
-  const [a, b] = host.split(".").map(Number);
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168)
-  );
-}
+// The ipaddr.js ranges the phone counts as the local network
+const LOCAL_RANGES = [
+  "unspecified",
+  "loopback",
+  "private",
+  "linkLocal",
+  "carrierGradeNat",
+  "uniqueLocal",
+];
 
 function isLocal(host: string) {
-  if (host.includes(":")) {
-    return /^(::1?$|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/.test(host);
+  if (ipaddr.isValid(host)) {
+    // process() turns IPv4-mapped IPv6 addresses into IPv4 ones
+    return LOCAL_RANGES.includes(ipaddr.process(host).range());
   }
+  // Names the phone counts as local, it doesn't resolve them
   return (
     host === "localhost" ||
-    /\.(localhost|local|home\.arpa|internal)$/.test(host) ||
-    isLocalIpv4(host)
+    /\.(localhost|local|home\.arpa|internal)$/.test(host)
   );
 }
 

@@ -30,7 +30,13 @@ describe("networkPermission", () => {
     ["https://server.internal", "LocalNetwork"],
     ["https://[::1]:8000", "LocalNetwork"],
     ["https://[fd00::1]/", "LocalNetwork"],
+    ["https://[fe80::1]/", "LocalNetwork"],
+    ["https://[::ffff:10.0.0.1]/", "LocalNetwork"],
+    ["https://[::ffff:a00:1]/", "LocalNetwork"],
+    ["https://[::ffff:8.8.8.8]/", "Internet/::ffff:8.8.8.8"],
     ["https://[2001:db8::1]/", "Internet/2001:db8::1"],
+    ["https://169.254.1.1", "LocalNetwork"],
+    ["https://0.0.0.0:8000", "LocalNetwork"],
     ["ftp://example.com", null],
     ["not a url", null],
   ];
