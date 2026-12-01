@@ -11,7 +11,7 @@ A simple, ollama powered note taking app for the pebble smartwatch!
     - Notes can be shared with a link, viewed in a browser without an account
 - A pebble watchapp that can view a note and supports dictation on `select` key press
     - Written in C, TS and uses a generated OpenAPI client!
-- A Vue web frontend (empty so far)
+- A Vue web frontend (only the Keycloak sign in so far)
 
 Sign in and manage your notes from the app's settings page in the Pebble phone app.
 
@@ -137,3 +137,13 @@ login there. They also show up in the access logs and traces in Grafana.
 
 Grafana with the backend's telemetry is published on `GRAFANA_PORT` (default
 3000), meant to be put behind a reverse proxy on the LAN.
+
+The compose file doesn't serve the web frontend yet. Its production build
+(`npm run build` in `fe/`) expects to share the backend's origin, so a reverse
+proxy has to send `/note`, `/action`, `/instruction` and `/shared`, with
+everything below them, to the backend. Everything else goes to the files in
+`fe/dist`, with `index.html` for paths that aren't a file (like
+`/auth/callback`). The allowed URLs are set on the `pebbenote-web` client. For
+another domain, change them in `keycloak/pebbenote-realm.json` before the client
+is created, or in the Keycloak admin console after that, and set the issuer
+in `fe/.env.production`.
