@@ -44,6 +44,10 @@ docker compose up --build --watch
 
 Then, run the migrations via `docker compose exec be poetry run alembic upgrade head`
 
+Keycloak imports `keycloak/pebbenote-realm.json` only when the realm doesn't exist
+yet. On an older realm, run `keycloak/add-web-client.sh` once to add
+`pebbenote-web`, the client the web frontend signs in with.
+
 Traces, metrics and logs of the API and the worker go over OpenTelemetry to the
 `otel-lgtm` container: open Grafana at http://localhost:3000 and use Explore
 (Tempo for traces, Prometheus for metrics, Loki for logs). One dictation is one
@@ -109,6 +113,14 @@ redis ports published. It is configured from an env file:
 cp .env.prod.example .env.prod   # then fill in the values
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 docker compose -f docker-compose.prod.yml --env-file .env.prod exec be poetry run alembic upgrade head
+```
+
+If the Keycloak realm is older than the `pebbenote-web` client, add it once,
+with the admin login of that Keycloak:
+
+```bash
+KEYCLOAK_URL=https://auth.example.com KC_ADMIN=... KC_ADMIN_PASSWORD=... \
+  keycloak/add-web-client.sh
 ```
 
 The backend connects as `pebbenote_app`, a role the migrations create with
