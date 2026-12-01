@@ -1,13 +1,15 @@
 # Pebbenote
 
 Monorepo: `be/` (FastAPI backend, Postgres, taskiq worker, Ollama), `cli/`
-(Python CLI), `pebbenote/` (Pebble watchapp in C + TS), `keycloak/` (realm and
-local auth helpers). See `README.md` for running the stack.
+(Python CLI), `pebbenote/` (Pebble watchapp in C + TS), `fe/` (Vue web
+frontend), `keycloak/` (realm and local auth helpers). See `README.md` for
+running the stack.
 
 ## Testing
 
-CI (`.github/workflows/ci.yml`) runs four jobs: pre-commit, backend tests,
-CLI tests and watchapp JS tests. Run the same locally before pushing.
+CI (`.github/workflows/ci.yml`) runs eight jobs: pre-commit, backend tests,
+CLI tests, watchapp JS tests, and frontend lint, format, tests and build. Run
+the same locally before pushing.
 
 ### Backend (`be/`)
 
@@ -75,12 +77,24 @@ cd pebbenote && npm test
 talks to the backend and the watch through injected functions, so tests use
 fakes instead of `Pebble`, `PebbleTS` and HTTP.
 
+### Frontend (`fe/`)
+
+```bash
+cd fe && npm run test:unit -- --run && npm run build
+```
+
+Vitest with jsdom, tests are `src/**/__tests__/*.spec.ts`. `npm run build`
+also type checks with `vue-tsc`, pre-commit does not. No services needed.
+The CI lint and format jobs run `npm run lint-check` and
+`npm run format-check`, which report problems without fixing them.
+
 ### Lint and format
 
 `pre-commit run --all-files` from the repo root: ruff for Python, eslint and
 prettier for the watchapp TS (needs `npm install` in `pebbenote/` first),
-clang-format for C. In `be/`, `poetry run ruff check .` and
-`poetry run ruff format .` are quicker.
+clang-format for C, and oxlint, eslint and prettier for the frontend through
+`npm run lint` and `npm run format` (needs `npm install` in `fe/` first).
+In `be/`, `poetry run ruff check .` and `poetry run ruff format .` are quicker.
 
 ### Against the running stack and real models
 

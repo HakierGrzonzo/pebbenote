@@ -11,6 +11,7 @@ A simple, ollama powered note taking app for the pebble smartwatch!
     - Notes can be shared with a link, viewed in a browser without an account
 - A pebble watchapp that can view a note and supports dictation on `select` key press
     - Written in C, TS and uses a generated OpenAPI client!
+- A Vue web frontend (empty so far)
 
 Sign in and manage your notes from the app's settings page in the Pebble phone app.
 
@@ -49,6 +50,11 @@ Traces, metrics and logs of the API and the worker go over OpenTelemetry to the
 trace, from the request through the queued task to Postgres and Ollama. The
 backend exports only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (tests run
 without it); `OTEL_SDK_DISABLED=true` turns it off.
+
+In the `./fe` folder, run:
+
+- `npm install`, to install js dependencies and tooling
+- `npm run dev`, to start the frontend dev server
 
 In the `./pebbenote` folder, run:
 
