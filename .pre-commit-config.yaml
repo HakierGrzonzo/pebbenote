@@ -27,6 +27,20 @@ repos:
         entry: prettier --write --ignore-unknown
         files: ^pebbenote/src/ts/.*\.(ts|js|json)$
         exclude: ^pebbenote/src/ts-build/
+      # The fe hooks run the npm scripts on the whole project: eslint there
+      # reads .oxlintrc.json from the working directory
+      - id: fe-lint
+        name: fe lint (oxlint, eslint)
+        language: system
+        entry: npm --prefix fe run lint
+        pass_filenames: false
+        files: ^fe/.*\.(vue|[cm]?[jt]sx?)$|^fe/\.oxlintrc\.json$
+      - id: fe-format
+        name: fe format (prettier)
+        language: system
+        entry: npm --prefix fe run format
+        pass_filenames: false
+        files: ^fe/(src/|\.prettierrc\.json$|\.editorconfig$)
       # Sends the prompts to the real models, needs Ollama with the models
       # pulled. Without it: SKIP=prompt-tests git commit ...
       - id: prompt-tests
