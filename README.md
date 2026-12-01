@@ -55,6 +55,7 @@ In the `./fe` folder, run:
 
 - `npm install`, to install js dependencies and tooling
 - `npm run dev`, to start the frontend dev server
+- `npm run openapi`, to regenerate the openapi client from local BE.
 
 In the `./pebbenote` folder, run:
 

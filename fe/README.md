@@ -11,4 +11,9 @@ npm run lint              # oxlint and eslint, with fixes
 npm run format            # prettier on src/
 npm run lint-check        # same as lint, without fixes (CI)
 npm run format-check      # same as format, without writing (CI)
+npm run openapi           # regenerate src/api/ from the local backend
 ```
+
+`src/api/` is generated, don't edit it by hand. `npm run openapi` needs the
+backend running locally (`docker compose up`), it reads
+`http://localhost:8000/openapi.json`.
