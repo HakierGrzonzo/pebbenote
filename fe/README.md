@@ -28,6 +28,8 @@ client and the `oidc-client-ts` library. The code is in `src/auth/`.
   without a password while the Keycloak session is active.
 - `auth.getAccessToken()` refreshes the token when needed. Refresh tokens are
   single use, so don't refresh in any other way.
+- Call the backend with `apiClient` from `src/apiClient.ts`, it sends the
+  token. When the session has ended it goes to the login instead.
 - Signing out ends the Keycloak session too. Other tabs can use their access
   token until it expires, 10 minutes at most.
 
