@@ -1,16 +1,26 @@
 <script setup lang="ts">
 import type { NoteModel } from '@/api'
 import { apiClient } from '@/apiClient'
+import { isApiError } from '@/apiErrors'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 const notes = ref<NoteModel[] | null>(null)
+const loadFailed = ref(false)
+const actionError = ref<string | null>(null)
 
 const router = useRouter()
 
-onMounted(async () => {
-  notes.value = await apiClient.notes.listNotes()
-})
+async function loadNotes() {
+  loadFailed.value = false
+  try {
+    notes.value = await apiClient.notes.listNotes()
+  } catch {
+    loadFailed.value = true
+  }
+}
+
+onMounted(loadNotes)
 
 async function deleteNote(note: NoteModel) {
   if (notes.value === null) {
@@ -20,19 +30,35 @@ async function deleteNote(note: NoteModel) {
   if (result === false) {
     return
   }
+  actionError.value = null
   notes.value = notes.value.filter((n) => n.note_id !== note.note_id)
-  await apiClient.notes.deleteNote(note.note_id)
-  notes.value = await apiClient.notes.listNotes()
+  try {
+    await apiClient.notes.deleteNote(note.note_id)
+  } catch (e) {
+    // A 404 means it is gone already
+    if (!isApiError(e, 404)) actionError.value = `Couldn't delete "${note.title}"`
+  }
+  await loadNotes()
 }
 
 async function createNote() {
-  const note = await apiClient.notes.createNote('')
-  router.push(`/notes/${note.note_id}`)
+  actionError.value = null
+  try {
+    const note = await apiClient.notes.createNote('')
+    await router.push(`/notes/${note.note_id}`)
+  } catch {
+    actionError.value = "Couldn't create a note"
+  }
 }
 </script>
 
 <template>
-  <p v-if="notes === null">Loading...</p>
+  <p v-if="actionError" role="alert">{{ actionError }}</p>
+  <p v-if="loadFailed" role="alert">
+    Couldn't load your notes
+    <button type="button" class="fancyButton" @click="loadNotes">Retry</button>
+  </p>
+  <p v-else-if="notes === null">Loading...</p>
   <p v-else-if="notes.length === 0">
     <button class="fancyButton" @click="createNote">Create new note</button>
   </p>

@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import type { NoteModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import HomeView from '../HomeView.vue'
+import { apiError } from '@/__tests__/apiError'
 
 vi.mock('@/apiClient', () => ({
   apiClient: {
@@ -96,5 +97,59 @@ describe('HomeView', () => {
     await flushPromises()
     expect(apiClient.notes.deleteNote).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Groceries')
+  })
+
+  it('retries when the notes cannot load', async () => {
+    vi.mocked(apiClient.notes.listNotes)
+      .mockRejectedValueOnce(apiError(500))
+      .mockResolvedValueOnce([groceries])
+    const { wrapper } = await open()
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain("Couldn't load your notes")
+
+    await wrapper.get('[role=alert] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Groceries')
+  })
+
+  it('takes a note deleted elsewhere as deleted', async () => {
+    vi.stubGlobal('confirm', () => true)
+    vi.mocked(apiClient.notes.listNotes)
+      .mockResolvedValueOnce([groceries])
+      .mockResolvedValueOnce([])
+    vi.mocked(apiClient.notes.deleteNote).mockRejectedValue(apiError(404))
+    const { wrapper } = await open()
+    await flushPromises()
+
+    await wrapper.get('tbody tr button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Groceries')
+  })
+
+  it('says when a delete fails and shows the note again', async () => {
+    vi.stubGlobal('confirm', () => true)
+    vi.mocked(apiClient.notes.listNotes).mockResolvedValue([groceries])
+    vi.mocked(apiClient.notes.deleteNote).mockRejectedValue(apiError(500))
+    const { wrapper } = await open()
+    await flushPromises()
+
+    await wrapper.get('tbody tr button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain('Couldn\'t delete "Groceries"')
+    expect(wrapper.find('tbody').text()).toContain('Groceries')
+  })
+
+  it('says when a note cannot be created', async () => {
+    vi.mocked(apiClient.notes.listNotes).mockResolvedValue([])
+    vi.mocked(apiClient.notes.createNote).mockRejectedValue(apiError(500))
+    const { wrapper, router } = await open()
+    await flushPromises()
+
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain("Couldn't create a note")
+    expect(router.currentRoute.value.path).toBe('/')
   })
 })
