@@ -9,6 +9,7 @@ from fastapi.routing import APIRoute
 from .actions.router import action_router
 from .auth import get_current_user
 from .config import settings
+from .frontend import mount_frontend
 from .instructions.router import instruction_router
 from .notes.exceptions import NoteDoesNotExist
 from .notes.router import note_router
@@ -84,3 +85,7 @@ app.include_router(action_router, dependencies=[Depends(get_current_user)])
 app.include_router(instruction_router, dependencies=[Depends(get_current_user)])
 # No login, the signed link in the URL is what gives access
 app.include_router(shared_router)
+
+# Last, so it only gets the paths no route above matched
+if settings.STATIC_DIR:
+    mount_frontend(app, settings.STATIC_DIR)
