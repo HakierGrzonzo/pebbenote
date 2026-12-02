@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErrorResponse, User } from 'oidc-client-ts'
-import { createAuth, NotSignedInError } from '../auth'
+import { Auth, NotSignedInError } from '../auth'
 
 function makeUser(token: string, expiresIn: number, refreshToken: string | null = 'refresh') {
   return new User({
@@ -28,11 +28,11 @@ const manager = {
   signoutRedirect: vi.fn<() => Promise<void>>(),
 }
 
-let auth: ReturnType<typeof createAuth>
+let auth: Auth
 
 beforeEach(() => {
   vi.resetAllMocks()
-  auth = createAuth(manager)
+  auth = new Auth(manager)
 })
 
 describe('getAccessToken', () => {

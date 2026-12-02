@@ -32,73 +32,73 @@ function appPath(returnTo: unknown): string {
   }
 }
 
-export function createAuth(manager: AuthManager) {
+export class Auth {
   // Refresh tokens are single use, so parallel requests must share one refresh
-  let refreshing: Promise<string> | null = null
-  let redirecting: Promise<void> | null = null
+  private refreshing: Promise<string> | null = null
+  private redirecting: Promise<void> | null = null
 
-  async function endSession(): Promise<never> {
-    await manager.removeUser()
+  constructor(private readonly manager: AuthManager) {}
+
+  private async endSession(): Promise<never> {
+    await this.manager.removeUser()
     throw new NotSignedInError()
   }
 
-  async function refresh(): Promise<string> {
+  private async refresh(): Promise<string> {
     try {
-      const user = await manager.signinSilent()
+      const user = await this.manager.signinSilent()
       if (user) return user.access_token
     } catch (e) {
       // Anything else, like Keycloak being down, may work again later
       if (!(e instanceof ErrorResponse && e.error === 'invalid_grant')) throw e
     }
     // The session is over, only a new sign in helps
-    return endSession()
+    return this.endSession()
   }
 
-  async function getAccessToken(): Promise<string> {
-    if (refreshing) return refreshing
+  async getAccessToken(): Promise<string> {
+    if (this.refreshing) return this.refreshing
 
-    const user = await manager.getUser()
+    const user = await this.manager.getUser()
     if (!user) throw new NotSignedInError()
     if (user.expires_in !== undefined && user.expires_in > EXPIRY_MARGIN_SECONDS) {
       return user.access_token
     }
     // Without a refresh token signinSilent() would load the app in an iframe
-    if (!user.refresh_token) return endSession()
+    if (!user.refresh_token) return this.endSession()
 
-    refreshing ??= refresh().finally(() => {
-      refreshing = null
+    this.refreshing ??= this.refresh().finally(() => {
+      this.refreshing = null
     })
-    return refreshing
+    return this.refreshing
   }
 
   /** Leaves the app for the Keycloak login, which returns to `returnTo`. */
-  function signIn(returnTo: string): Promise<void> {
+  signIn(returnTo: string): Promise<void> {
     // Replaces the current page, going back from Keycloak would only load it
     // again and end up at the same login
-    redirecting ??= manager
+    this.redirecting ??= this.manager
       .signinRedirect({ state: { returnTo }, redirectMethod: 'replace' })
       .finally(() => {
-        redirecting = null
+        this.redirecting = null
       })
-    return redirecting
+    return this.redirecting
   }
 
   /** Handles the return from Keycloak, gives the path to continue at. */
-  async function completeSignIn(): Promise<string> {
-    const { state } = await manager.signinRedirectCallback()
+  async completeSignIn(): Promise<string> {
+    const { state } = await this.manager.signinRedirectCallback()
     return appPath((state as { returnTo?: unknown } | undefined)?.returnTo)
   }
 
   /** Ends the Keycloak session too, otherwise it would sign right back in. */
-  async function signOut(): Promise<void> {
+  async signOut(): Promise<void> {
     // A refresh finishing later would store the user again
-    await refreshing?.catch(() => {})
-    await manager.signoutRedirect()
+    await this.refreshing?.catch(() => {})
+    await this.manager.signoutRedirect()
   }
 
-  async function getUsername(): Promise<string | undefined> {
-    return (await manager.getUser())?.profile.preferred_username
+  async getUsername(): Promise<string | undefined> {
+    return (await this.manager.getUser())?.profile.preferred_username
   }
-
-  return { getAccessToken, signIn, completeSignIn, signOut, getUsername }
 }

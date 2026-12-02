@@ -9,7 +9,7 @@ import { auth } from '@/auth'
       <h1>PebbeNote</h1>
     </RouterLink>
     <div class="right-content">
-      <button type="button" @click="auth.signOut">Log Out</button>
+      <button type="button" @click="auth.signOut()">Log Out</button>
     </div>
   </nav>
 </template>

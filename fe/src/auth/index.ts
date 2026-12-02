@@ -1,11 +1,11 @@
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
-import { createAuth } from './auth'
+import { Auth } from './auth'
 
 export { NotSignedInError } from './auth'
 
 const { origin } = window.location
 
-export const auth = createAuth(
+export const auth = new Auth(
   new UserManager({
     authority: import.meta.env.VITE_OIDC_ISSUER,
     client_id: 'pebbenote-web',
