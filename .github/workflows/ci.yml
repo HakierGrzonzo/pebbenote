@@ -28,6 +28,11 @@ jobs:
       - run: npm ci --prefix pebbenote
       - run: npm ci --prefix fe
 
+      # For the tofu fmt hook
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_wrapper: false
+
       - uses: actions/cache@v4
         with:
           path: ~/.cache/pre-commit
@@ -100,6 +105,21 @@ jobs:
 
       - run: poetry install --no-root
       - run: poetry run python -m unittest discover -v
+
+  keycloak-config:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: keycloak/tofu
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_wrapper: false
+
+      - run: tofu init -backend=false -input=false
+      - run: tofu validate
 
   watchapp-tests:
     runs-on: ubuntu-latest
