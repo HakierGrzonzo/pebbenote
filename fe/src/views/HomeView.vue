@@ -5,6 +5,7 @@ import { isApiError } from '@/apiErrors'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import FancyButton from '@/components/FancyButton.vue'
+import { confirmPopup } from '@/popup'
 
 const notes = ref<NoteModel[] | 'loading' | 'failed'>('loading')
 const actionError = ref<string | null>(null)
@@ -27,8 +28,11 @@ async function deleteNote(note: NoteModel) {
   if (!Array.isArray(notes.value)) {
     return
   }
-  const result = confirm(`Do you want to delete "${note.title}"`)
-  if (result === false) {
+  if (!(await confirmPopup(`Do you want to delete "${note.title}"?`, 'Delete'))) {
+    return
+  }
+  // The list may have reloaded while the popup was open
+  if (!Array.isArray(notes.value)) {
     return
   }
   actionError.value = null

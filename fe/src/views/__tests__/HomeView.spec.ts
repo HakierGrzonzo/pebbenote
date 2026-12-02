@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { NoteModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import HomeView from '../HomeView.vue'
 import { apiError } from '@/__tests__/apiError'
+import { answerPopup, withPopups } from '@/__tests__/withPopups'
+import { dismissAll } from '@/popup'
 
 vi.mock('@/apiClient', () => ({
   apiClient: {
@@ -32,13 +34,15 @@ async function open() {
     ],
   })
   await router.push('/')
-  const wrapper = mount(HomeView, { global: { plugins: [router] } })
+  const wrapper = mount(withPopups(HomeView), { global: { plugins: [router] } })
   return { wrapper, router }
 }
 
 beforeEach(() => {
   vi.resetAllMocks()
 })
+
+afterEach(dismissAll)
 
 describe('HomeView', () => {
   it('lists the notes', async () => {
@@ -69,7 +73,6 @@ describe('HomeView', () => {
   })
 
   it('deletes a note when confirmed', async () => {
-    vi.stubGlobal('confirm', () => true)
     vi.mocked(apiClient.notes.listNotes)
       .mockResolvedValueOnce([groceries, todo])
       .mockResolvedValueOnce([groceries])
@@ -80,7 +83,9 @@ describe('HomeView', () => {
       .findAll('button')
       .find((b) => b.text() === 'Delete' && b.element.closest('tr')?.textContent?.includes('Todo'))
     await deleteTodo!.trigger('click')
-    expect(wrapper.text()).not.toContain('Todo')
+    expect(wrapper.get('[role=dialog]').text()).toContain('Do you want to delete "Todo"?')
+    await answerPopup(wrapper, 'Delete')
+    expect(wrapper.find('tbody').text()).not.toContain('Todo')
     await flushPromises()
     expect(apiClient.notes.deleteNote).toHaveBeenCalledExactlyOnceWith('n2')
     expect(apiClient.notes.listNotes).toHaveBeenCalledTimes(2)
@@ -88,12 +93,12 @@ describe('HomeView', () => {
   })
 
   it('keeps the note when the delete is cancelled', async () => {
-    vi.stubGlobal('confirm', () => false)
     vi.mocked(apiClient.notes.listNotes).mockResolvedValue([groceries])
     const { wrapper } = await open()
     await flushPromises()
 
     await wrapper.get('tbody tr button').trigger('click')
+    await answerPopup(wrapper, 'Cancel')
     await flushPromises()
     expect(apiClient.notes.deleteNote).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Groceries')
@@ -114,7 +119,6 @@ describe('HomeView', () => {
   })
 
   it('takes a note deleted elsewhere as deleted', async () => {
-    vi.stubGlobal('confirm', () => true)
     vi.mocked(apiClient.notes.listNotes)
       .mockResolvedValueOnce([groceries])
       .mockResolvedValueOnce([])
@@ -123,19 +127,20 @@ describe('HomeView', () => {
     await flushPromises()
 
     await wrapper.get('tbody tr button').trigger('click')
+    await answerPopup(wrapper, 'Delete')
     await flushPromises()
     expect(wrapper.find('[role=alert]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Groceries')
   })
 
   it('says when a delete fails and shows the note again', async () => {
-    vi.stubGlobal('confirm', () => true)
     vi.mocked(apiClient.notes.listNotes).mockResolvedValue([groceries])
     vi.mocked(apiClient.notes.deleteNote).mockRejectedValue(apiError(500))
     const { wrapper } = await open()
     await flushPromises()
 
     await wrapper.get('tbody tr button').trigger('click')
+    await answerPopup(wrapper, 'Delete')
     await flushPromises()
     expect(wrapper.get('[role=alert]').text()).toContain('Couldn\'t delete "Groceries"')
     expect(wrapper.find('tbody').text()).toContain('Groceries')
