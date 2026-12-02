@@ -5,25 +5,25 @@ import { isApiError } from '@/apiErrors'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
-const notes = ref<NoteModel[] | null>(null)
-const loadFailed = ref(false)
+const notes = ref<NoteModel[] | 'loading' | 'failed'>('loading')
 const actionError = ref<string | null>(null)
 
 const router = useRouter()
 
 async function loadNotes() {
-  loadFailed.value = false
+  // A reload after a delete keeps showing the list until it arrives
+  if (notes.value === 'failed') notes.value = 'loading'
   try {
     notes.value = await apiClient.notes.listNotes()
   } catch {
-    loadFailed.value = true
+    notes.value = 'failed'
   }
 }
 
 onMounted(loadNotes)
 
 async function deleteNote(note: NoteModel) {
-  if (notes.value === null) {
+  if (!Array.isArray(notes.value)) {
     return
   }
   const result = confirm(`Do you want to delete "${note.title}"`)
@@ -54,11 +54,11 @@ async function createNote() {
 
 <template>
   <p v-if="actionError" role="alert">{{ actionError }}</p>
-  <p v-if="loadFailed" role="alert">
+  <p v-if="notes === 'failed'" role="alert">
     Couldn't load your notes
     <button type="button" class="fancyButton" @click="loadNotes">Retry</button>
   </p>
-  <p v-else-if="notes === null">Loading...</p>
+  <p v-else-if="notes === 'loading'">Loading...</p>
   <p v-else-if="notes.length === 0">
     <button class="fancyButton" @click="createNote">Create new note</button>
   </p>
