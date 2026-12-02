@@ -22,7 +22,7 @@ def _get_kwargs(
 
     _kwargs: dict[str, Any] = {
         "method": "post",
-        "url": "/note/",
+        "url": "/api/note/",
         "params": params,
     }
 

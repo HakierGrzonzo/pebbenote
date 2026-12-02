@@ -35,7 +35,7 @@ describe('apiClient', () => {
     expect(await apiClient.notes.listNotes()).toEqual([])
 
     const [url, init] = fetchMock.mock.calls[0]!
-    expect(url).toBe('http://localhost:8000/note/')
+    expect(url).toBe('http://localhost:8000/api/note/')
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token')
   })
 

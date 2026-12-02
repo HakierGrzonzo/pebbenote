@@ -139,10 +139,14 @@ Grafana with the backend's telemetry is published on `GRAFANA_PORT` (default
 3000), meant to be put behind a reverse proxy on the LAN.
 
 The `be` container serves the web frontend too: its image builds `fe/` and
-FastAPI serves the files on every path the API doesn't use, with `index.html`
+FastAPI serves the files on every path outside `/api` and `/shared`, with `index.html`
 for the frontend's own routes (like `/auth/callback`). A reverse proxy sends
 the whole domain to `BE_PORT`. The allowed URLs are set on the `pebbenote-web`
 client. For another domain, change them in `keycloak/pebbenote-realm.json`
 before the client is created, or in the Keycloak admin console after that,
 and set the issuer in `fe/.env.production`. It is built into the image, so
 rebuild `be` after changing it.
+
+The API is under `/api`. `/note`, `/action` and `/instruction` without it
+still work for watchapps and CLIs released before the move, they are left out
+of the OpenAPI schema and can go once those have updated.

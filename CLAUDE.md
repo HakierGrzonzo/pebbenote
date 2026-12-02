@@ -112,22 +112,22 @@ client and the user through the Keycloak admin API when missing):
 ```bash
 TOKEN=$(keycloak/get-token.sh)             # user dev / devpassword
 TOKEN=$(keycloak/get-token.sh alice pass1234)
-curl -H "Authorization: Bearer $TOKEN" localhost:8000/note/default
+curl -H "Authorization: Bearer $TOKEN" localhost:8000/api/note/default
 ```
 
-`POST /action/` waits `ACTION_WAIT_SECONDS` for the LLM and answers `200` with
-the note, or `202` while it is still running: then poll `GET /note/default`
+`POST /api/action/` waits `ACTION_WAIT_SECONDS` for the LLM and answers `200` with
+the note, or `202` while it is still running: then poll `GET /api/note/default`
 until the action's `status` is no longer `pending`. An action queued behind
 another pending one of the same note gets its `202` at once.
 
-Edits name the version they are based on (`base_version` in `PATCH /note/{id}`
-and `PUT /instruction/`, the `version` of the last GET); an outdated one is a
+Edits name the version they are based on (`base_version` in `PATCH /api/note/{id}`
+and `PUT /api/instruction/`, the `version` of the last GET); an outdated one is a
 `409` with the current state.
 
 Use a throwaway user for these tests, so the developer's own notes stay intact.
 
 Traces, metrics and logs land in Grafana at `localhost:3000` (the `otel-lgtm`
-service); a trace of `POST /action/` shows the task, the queries and the
+service); a trace of `POST /api/action/` shows the task, the queries and the
 `chat <model>` spans with token counts. The Grafana API answers without auth
 locally, e.g. `curl 'localhost:3000/api/datasources/proxy/uid/tempo/api/search?tags=service.name%3Dpebbenote-worker'`.
 

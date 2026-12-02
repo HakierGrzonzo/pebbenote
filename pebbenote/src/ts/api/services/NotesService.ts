@@ -18,7 +18,7 @@ export class NotesService {
   public listNotes(): CancelablePromise<Array<NoteModel>> {
     return this.httpRequest.request({
       method: "GET",
-      url: "/note/",
+      url: "/api/note/",
     });
   }
   /**
@@ -31,7 +31,7 @@ export class NotesService {
   public createNote(content: string): CancelablePromise<NoteModel> {
     return this.httpRequest.request({
       method: "POST",
-      url: "/note/",
+      url: "/api/note/",
       query: {
         content: content,
       },
@@ -53,7 +53,7 @@ export class NotesService {
   ): CancelablePromise<NoteViewModel> {
     return this.httpRequest.request({
       method: "GET",
-      url: "/note/{note_id}",
+      url: "/api/note/{note_id}",
       path: {
         note_id: noteId,
       },
@@ -80,7 +80,7 @@ export class NotesService {
   ): CancelablePromise<NoteModel> {
     return this.httpRequest.request({
       method: "PATCH",
-      url: "/note/{note_id}",
+      url: "/api/note/{note_id}",
       path: {
         note_id: noteId,
       },
@@ -101,7 +101,7 @@ export class NotesService {
   public deleteNote(noteId: string): CancelablePromise<void> {
     return this.httpRequest.request({
       method: "DELETE",
-      url: "/note/{note_id}",
+      url: "/api/note/{note_id}",
       path: {
         note_id: noteId,
       },
@@ -119,7 +119,7 @@ export class NotesService {
   public setDefaultNote(noteId: string): CancelablePromise<NoteModel> {
     return this.httpRequest.request({
       method: "PUT",
-      url: "/note/{note_id}/default",
+      url: "/api/note/{note_id}/default",
       path: {
         note_id: noteId,
       },
@@ -139,7 +139,7 @@ export class NotesService {
   public shareNote(noteId: string): CancelablePromise<ShareLinkModel> {
     return this.httpRequest.request({
       method: "POST",
-      url: "/note/{note_id}/share",
+      url: "/api/note/{note_id}/share",
       path: {
         note_id: noteId,
       },

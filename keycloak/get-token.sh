@@ -6,7 +6,7 @@
 # with password login enabled and the given user.
 #
 # Usage: keycloak/get-token.sh [username] [password]
-#   curl -H "Authorization: Bearer $(keycloak/get-token.sh)" localhost:8000/note/
+#   curl -H "Authorization: Bearer $(keycloak/get-token.sh)" localhost:8000/api/note/
 
 set -euo pipefail
 

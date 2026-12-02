@@ -62,7 +62,7 @@ async def apply_action(
         status_code=status.HTTP_202_ACCEPTED,
         content=accepted.model_dump(mode="json"),
         headers={
-            "Location": f"/note/{action.note_id}",
+            "Location": f"/api/note/{action.note_id}",
             "Retry-After": str(POLL_INTERVAL),
             "Last-Modified": note_last_modified,
         },
