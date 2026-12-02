@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { NoteModel } from '@/api'
 import { apiClient } from '@/apiClient'
@@ -14,6 +14,7 @@ vi.mock('@/apiClient', () => ({
       listNotes: vi.fn<typeof apiClient.notes.listNotes>(),
       createNote: vi.fn<typeof apiClient.notes.createNote>(),
       deleteNote: vi.fn<typeof apiClient.notes.deleteNote>(),
+      setDefaultNote: vi.fn<typeof apiClient.notes.setDefaultNote>(),
     },
   },
 }))
@@ -24,6 +25,14 @@ function note(note_id: string, title: string, is_default = false): NoteModel {
 
 const groceries = note('n1', 'Groceries', true)
 const todo = note('n2', 'Todo')
+
+function button(wrapper: VueWrapper, text: string, row: string) {
+  return wrapper
+    .findAll('button')
+    .find((b) => b.text() === text && b.element.closest('tr')?.textContent?.includes(row))!
+}
+
+const isDefault = '[title="This note is the default"]'
 
 async function open() {
   const router = createRouter({
@@ -53,9 +62,9 @@ describe('HomeView', () => {
 
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0]!.text()).toContain('Groceries')
-    expect(rows[0]!.find('[title="This note is the default"]').exists()).toBe(true)
+    expect(rows[0]!.find(isDefault).exists()).toBe(true)
     expect(rows[1]!.text()).toContain('Todo')
-    expect(rows[1]!.find('[title="This note is the default"]').exists()).toBe(false)
+    expect(rows[1]!.find(isDefault).exists()).toBe(false)
     expect(rows[1]!.get('a').attributes('href')).toBe('/notes/n2')
   })
 
@@ -79,10 +88,7 @@ describe('HomeView', () => {
     const { wrapper } = await open()
     await flushPromises()
 
-    const deleteTodo = wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Delete' && b.element.closest('tr')?.textContent?.includes('Todo'))
-    await deleteTodo!.trigger('click')
+    await button(wrapper, 'Delete', 'Todo').trigger('click')
     expect(wrapper.get('dialog[open]').text()).toContain('Do you want to delete "Todo"?')
     await answerPopup(wrapper, 'Delete')
     expect(wrapper.find('tbody').text()).not.toContain('Todo')
@@ -97,7 +103,7 @@ describe('HomeView', () => {
     const { wrapper } = await open()
     await flushPromises()
 
-    await wrapper.get('tbody tr button').trigger('click')
+    await button(wrapper, 'Delete', 'Groceries').trigger('click')
     await answerPopup(wrapper, 'Cancel')
     await flushPromises()
     expect(apiClient.notes.deleteNote).not.toHaveBeenCalled()
@@ -126,7 +132,7 @@ describe('HomeView', () => {
     const { wrapper } = await open()
     await flushPromises()
 
-    await wrapper.get('tbody tr button').trigger('click')
+    await button(wrapper, 'Delete', 'Groceries').trigger('click')
     await answerPopup(wrapper, 'Delete')
     await flushPromises()
     expect(wrapper.find('[role=alert]').exists()).toBe(false)
@@ -139,11 +145,44 @@ describe('HomeView', () => {
     const { wrapper } = await open()
     await flushPromises()
 
-    await wrapper.get('tbody tr button').trigger('click')
+    await button(wrapper, 'Delete', 'Groceries').trigger('click')
     await answerPopup(wrapper, 'Delete')
     await flushPromises()
     expect(wrapper.get('[role=alert]').text()).toContain('Couldn\'t delete "Groceries"')
     expect(wrapper.find('tbody').text()).toContain('Groceries')
+  })
+
+  it('makes a note the default', async () => {
+    vi.mocked(apiClient.notes.listNotes)
+      .mockResolvedValueOnce([groceries, todo])
+      .mockResolvedValueOnce([note('n1', 'Groceries'), note('n2', 'Todo', true)])
+    vi.mocked(apiClient.notes.setDefaultNote).mockResolvedValue(note('n2', 'Todo', true))
+    const { wrapper } = await open()
+    await flushPromises()
+
+    expect(button(wrapper, 'Make default', 'Groceries').attributes('disabled')).toBeDefined()
+    expect(button(wrapper, 'Make default', 'Todo').attributes('disabled')).toBeUndefined()
+    await button(wrapper, 'Make default', 'Todo').trigger('click')
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows[0]!.find(isDefault).exists()).toBe(false)
+    expect(rows[1]!.find(isDefault).exists()).toBe(true)
+    await flushPromises()
+    expect(apiClient.notes.setDefaultNote).toHaveBeenCalledExactlyOnceWith('n2')
+    expect(apiClient.notes.listNotes).toHaveBeenCalledTimes(2)
+    expect(button(wrapper, 'Make default', 'Groceries').attributes('disabled')).toBeUndefined()
+    expect(button(wrapper, 'Make default', 'Todo').attributes('disabled')).toBeDefined()
+  })
+
+  it('says when a note cannot be made the default', async () => {
+    vi.mocked(apiClient.notes.listNotes).mockResolvedValue([groceries, todo])
+    vi.mocked(apiClient.notes.setDefaultNote).mockRejectedValue(apiError(500))
+    const { wrapper } = await open()
+    await flushPromises()
+
+    await button(wrapper, 'Make default', 'Todo').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain('Couldn\'t make "Todo" the default')
+    expect(wrapper.findAll('tbody tr')[0]!.find(isDefault).exists()).toBe(true)
   })
 
   it('says when a note cannot be created', async () => {
