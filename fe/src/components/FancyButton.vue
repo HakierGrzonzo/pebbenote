@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
+
+// With `to` it is a link that looks like the button
+const { to } = defineProps<{ to?: RouteLocationRaw }>()
+</script>
+
+<template>
+  <RouterLink v-if="to !== undefined" class="fancyButton" :to="to"><slot /></RouterLink>
+  <button v-else type="button" class="fancyButton"><slot /></button>
+</template>
+
+<style lang="css" scoped>
+.fancyButton {
+  color: var(--foreground);
+  padding: 4px;
+  background-color: var(--color2);
+  border: 1px solid var(--color2);
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+  position: relative;
+  top: 0;
+  left: 0;
+  transition: all 200ms ease-in-out;
+  &:hover {
+    background-color: var(--background);
+    border-color: var(--color3);
+    top: -3px;
+    left: -5px;
+    box-shadow: 5px 3px 0px var(--color3);
+  }
+}
+</style>

@@ -4,6 +4,7 @@ import { apiClient } from '@/apiClient'
 import { isApiError } from '@/apiErrors'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import NotFoundView from './NotFoundView.vue'
+import FancyButton from '@/components/FancyButton.vue'
 
 const { id } = defineProps<{ id: string }>()
 const note = ref<null | NoteModel>(null)
@@ -95,16 +96,16 @@ onUnmounted(() => {
 <template>
   <p v-if="loadState === 'loading'">Loading...</p>
   <NotFoundView v-else-if="loadState === 'not-found'" message="This note doesn't exist" />
-  <p v-else-if="loadState === 'error'" role="alert">
+  <p v-else-if="loadState === 'error'" class="actions" role="alert">
     Couldn't load the note
-    <button type="button" @click="getNote">Retry</button>
+    <FancyButton @click="getNote">Retry</FancyButton>
   </p>
   <template v-else-if="note">
     <h2>{{ note.title }}</h2>
-    <div v-if="conflict" role="alert">
+    <div v-if="conflict" class="actions" role="alert">
       This note was changed somewhere else.
-      <button type="button" @click="loadTheirs">Load theirs</button>
-      <button type="button" @click="keepMine">Keep mine</button>
+      <FancyButton @click="loadTheirs">Load theirs</FancyButton>
+      <FancyButton @click="keepMine">Keep mine</FancyButton>
     </div>
     <p v-else-if="saveError === 'deleted'" role="alert">
       This note was deleted, your text is not saved.
@@ -119,6 +120,12 @@ onUnmounted(() => {
 </template>
 
 <style lang="css" scoped>
+.actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
 textarea {
   width: 100%;
   min-height: 400px;

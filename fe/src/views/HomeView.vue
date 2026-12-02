@@ -4,6 +4,7 @@ import { apiClient } from '@/apiClient'
 import { isApiError } from '@/apiErrors'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import FancyButton from '@/components/FancyButton.vue'
 
 const notes = ref<NoteModel[] | 'loading' | 'failed'>('loading')
 const actionError = ref<string | null>(null)
@@ -56,11 +57,11 @@ async function createNote() {
   <p v-if="actionError" role="alert">{{ actionError }}</p>
   <p v-if="notes === 'failed'" role="alert">
     Couldn't load your notes
-    <button type="button" class="fancyButton" @click="loadNotes">Retry</button>
+    <FancyButton @click="loadNotes">Retry</FancyButton>
   </p>
   <p v-else-if="notes === 'loading'">Loading...</p>
   <p v-else-if="notes.length === 0">
-    <button class="fancyButton" @click="createNote">Create new note</button>
+    <FancyButton @click="createNote">Create new note</FancyButton>
   </p>
   <table v-else>
     <thead>
@@ -76,14 +77,14 @@ async function createNote() {
           <span v-if="note.is_default" title="This note is the default">*</span>
         </td>
         <td>
-          <RouterLink class="fancyButton" :to="`/notes/${note.note_id}`"> Edit </RouterLink>
-          <button class="fancyButton" @click="() => deleteNote(note)">Delete</button>
+          <FancyButton :to="`/notes/${note.note_id}`">Edit</FancyButton>
+          <FancyButton @click="() => deleteNote(note)">Delete</FancyButton>
         </td>
       </tr>
       <tr>
         <td />
         <td>
-          <button class="fancyButton" @click="createNote">Create new note</button>
+          <FancyButton @click="createNote">Create new note</FancyButton>
         </td>
       </tr>
     </tbody>
@@ -109,26 +110,5 @@ td:last-child {
   gap: 16px;
   align-items: center;
   justify-content: center;
-}
-
-.fancyButton {
-  color: var(--foreground);
-  padding: 4px;
-  background-color: var(--color2);
-  border: 1px solid var(--color2);
-  text-decoration: none;
-  font: inherit;
-  cursor: pointer;
-  position: relative;
-  top: 0;
-  left: 0;
-  transition: all 200ms ease-in-out;
-  &:hover {
-    background-color: var(--background);
-    border-color: var(--color3);
-    top: -3px;
-    left: -5px;
-    box-shadow: 5px 3px 0px var(--color3);
-  }
 }
 </style>
