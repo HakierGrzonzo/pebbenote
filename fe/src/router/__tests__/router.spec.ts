@@ -30,6 +30,11 @@ describe('protected pages', () => {
     expect(auth.signIn).not.toHaveBeenCalled()
   })
 
+  it('include the not found page', async () => {
+    vi.mocked(auth.getAccessToken).mockResolvedValue('token')
+    expect((await open('/nope/deeper')).name).toBe('not-found')
+  })
+
   it('go to the login and keep the full path', async () => {
     vi.mocked(auth.getAccessToken).mockRejectedValue(new NotSignedInError())
     const route = await open('/?x=1#y')

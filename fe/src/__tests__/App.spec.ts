@@ -25,6 +25,12 @@ describe('App', () => {
     expect(wrapper.get('nav').text()).toContain('PebbeNote')
   })
 
+  it('shows the not found page with the navbar', async () => {
+    const wrapper = await open('/nope')
+    expect(wrapper.text()).toContain("This page doesn't exist")
+    expect(wrapper.find('nav').exists()).toBe(true)
+  })
+
   it('has no navbar on public pages', async () => {
     const wrapper = await open('/signed-out')
     expect(wrapper.text()).toContain("You're signed out")

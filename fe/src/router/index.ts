@@ -6,6 +6,7 @@ import AuthErrorView from '../views/AuthErrorView.vue'
 import HomeView from '../views/HomeView.vue'
 import SignedOutView from '../views/SignedOutView.vue'
 import NoteEditView from '@/views/NoteEditView.vue'
+import NotFoundView from '@/views/NotFoundView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -40,6 +41,7 @@ export function createAppRouter(history: RouterHistory) {
         children: [
           { path: '', name: 'home', component: HomeView },
           { path: 'notes/:id', name: 'note-edit', component: NoteEditView, props: true },
+          { path: ':pathMatch(.*)*', name: 'not-found', component: NotFoundView },
         ],
       },
       {
