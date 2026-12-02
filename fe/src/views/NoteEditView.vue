@@ -114,7 +114,7 @@ onUnmounted(() => {
     <FancyButton @click="getNote">Retry</FancyButton>
   </p>
   <template v-else-if="note">
-    <h2>{{ note.title }}</h2>
+    <h2>{{ note.title || 'Untitled note' }}</h2>
     <div v-if="conflict" class="actions" role="alert">
       This note was changed somewhere else, it is not saved.
       <FancyButton @click="askAboutConflict">Resolve</FancyButton>
