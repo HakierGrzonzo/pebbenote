@@ -16,12 +16,16 @@ const saving = ref(false)
 const conflict = ref<NoteModel | null>(null)
 const saveError = ref<'deleted' | 'failed' | null>(null)
 
+// Aborted when another note opens or the view goes, closing its popups
+let shown = new AbortController()
+
 const unsaved = computed(() => note.value !== null && noteContent.value !== note.value.content)
 
 async function getNote() {
   // Text of the note open before still goes to that note
   await save()
-  closeConflictPopup()
+  shown.abort()
+  shown = new AbortController()
   loadState.value = 'loading'
   conflict.value = null
   saveError.value = null
@@ -71,40 +75,20 @@ async function saveIfChanged() {
   }
 }
 
-let conflictPopup: AbortController | null = null
-
-function closeConflictPopup() {
-  conflictPopup?.abort()
-  conflictPopup = null
-}
-
 async function askAboutConflict() {
-  closeConflictPopup()
-  const popup = new AbortController()
-  conflictPopup = popup
   const choice = await ask(
     'This note was changed somewhere else.',
     [
       { label: 'Load theirs', value: 'theirs' },
       { label: 'Keep mine', value: 'mine' },
     ],
-    { signal: popup.signal },
+    { signal: shown.signal },
   )
-  if (conflictPopup === popup) conflictPopup = null
-  if (choice === 'theirs') loadTheirs()
-  else if (choice === 'mine') keepMine()
-}
-
-function loadTheirs() {
-  note.value = conflict.value
-  noteContent.value = conflict.value!.content
-  conflict.value = null
-}
-
-function keepMine() {
+  if (choice === null || conflict.value === null) return
   note.value = conflict.value
   conflict.value = null
-  save()
+  if (choice === 'theirs') noteContent.value = note.value.content
+  else save()
 }
 
 function warnBeforeClosing(event: BeforeUnloadEvent) {
@@ -117,7 +101,7 @@ onMounted(() => window.addEventListener('beforeunload', warnBeforeClosing))
 
 onUnmounted(() => {
   window.removeEventListener('beforeunload', warnBeforeClosing)
-  closeConflictPopup()
+  shown.abort()
   save()
 })
 </script>

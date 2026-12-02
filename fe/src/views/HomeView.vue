@@ -25,13 +25,10 @@ async function loadNotes() {
 onMounted(loadNotes)
 
 async function deleteNote(note: NoteModel) {
-  if (!Array.isArray(notes.value)) {
-    return
-  }
   if (!(await confirmPopup(`Do you want to delete "${note.title}"?`, 'Delete'))) {
     return
   }
-  // The list may have reloaded while the popup was open
+  // The list may be reloading by now
   if (!Array.isArray(notes.value)) {
     return
   }
