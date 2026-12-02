@@ -99,24 +99,22 @@ async function createNote() {
           <FancyButton @click="() => deleteNote(note)">Delete</FancyButton>
         </td>
       </tr>
-      <tr>
-        <td />
-        <td>
-          <FancyButton @click="createNote">Create new note</FancyButton>
-        </td>
-      </tr>
     </tbody>
   </table>
+  <FancyButton @click="createNote">Create new note</FancyButton>
 </template>
 
 <style lang="css" scoped>
 table {
   margin: 16px auto;
-  min-width: 400px;
+  width: 100%;
 }
 
 th:first-child {
   text-align: left;
+}
+th:last-child {
+  text-align: right;
 }
 
 td:first-child {
@@ -127,6 +125,10 @@ td:last-child {
   display: flex;
   gap: 16px;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+}
+
+td {
+  margin-block: 8px;
 }
 </style>
