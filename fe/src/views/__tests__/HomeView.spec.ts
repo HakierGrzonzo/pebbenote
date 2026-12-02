@@ -83,7 +83,7 @@ describe('HomeView', () => {
       .findAll('button')
       .find((b) => b.text() === 'Delete' && b.element.closest('tr')?.textContent?.includes('Todo'))
     await deleteTodo!.trigger('click')
-    expect(wrapper.get('[role=dialog]').text()).toContain('Do you want to delete "Todo"?')
+    expect(wrapper.get('dialog[open]').text()).toContain('Do you want to delete "Todo"?')
     await answerPopup(wrapper, 'Delete')
     expect(wrapper.find('tbody').text()).not.toContain('Todo')
     await flushPromises()

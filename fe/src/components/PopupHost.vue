@@ -1,32 +1,37 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { answer, popups, type Popup } from '@/popup'
 import FancyButton from './FancyButton.vue'
 
 const popup = computed(() => popups[0] as Popup | undefined)
-const box = useTemplateRef<HTMLElement>('box')
+const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 
-watch(popup, async (shown) => {
-  if (!shown) return
-  await nextTick()
-  box.value?.querySelector('button')?.focus()
-})
+// Reopened for each popup, so the first button of the next one gets focus
+watch(
+  popup,
+  (shown) => {
+    if (dialog.value!.open) dialog.value!.close()
+    if (shown) dialog.value!.showModal()
+  },
+  { flush: 'post' },
+)
 
-function dismiss() {
-  if (popup.value) answer(popup.value, null)
+// Escape and clicks on the backdrop close the dialog, that dismisses the
+// popup. A close of our own comes when the dialog is reopened or empty.
+function onClose() {
+  if (popup.value && !dialog.value!.open) answer(popup.value, null)
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') dismiss()
+// The content covers the whole dialog, so a click on the dialog itself is
+// on the backdrop
+function onClick(event: MouseEvent) {
+  if (event.target === dialog.value) dialog.value!.close()
 }
-
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div v-if="popup" class="backdrop" @click.self="dismiss">
-    <div ref="box" class="popup" role="dialog" aria-modal="true" aria-labelledby="popup-message">
+  <dialog ref="dialog" aria-labelledby="popup-message" @close="onClose" @click="onClick">
+    <div v-if="popup" class="popup">
       <p id="popup-message">{{ popup.message }}</p>
       <div class="buttons">
         <FancyButton
@@ -38,26 +43,25 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         </FancyButton>
       </div>
     </div>
-  </div>
+  </dialog>
 </template>
 
 <style lang="css" scoped>
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+dialog {
+  max-width: min(400px, calc(100vw - 32px));
+  padding: 0;
+  color: var(--foreground);
+  background-color: var(--background);
+  border: 1px solid var(--color2);
+  box-shadow: 5px 3px 0px var(--color3);
+}
+
+dialog::backdrop {
   background-color: rgb(0 0 0 / 60%);
 }
 
 .popup {
-  max-width: min(400px, calc(100vw - 32px));
   padding: 16px;
-  background-color: var(--background);
-  border: 1px solid var(--color2);
-  box-shadow: 5px 3px 0px var(--color3);
 }
 
 .popup p {

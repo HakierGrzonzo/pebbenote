@@ -18,7 +18,7 @@ export function withPopups<C extends Component>(component: C): C {
 /** Clicks the button with this label in the popup shown */
 export async function answerPopup(wrapper: VueWrapper, label: string) {
   const button = wrapper
-    .get('[role=dialog]')
+    .get('dialog[open]')
     .findAll('button')
     .find((b) => b.text() === label)
   if (!button) throw new Error(`No "${label}" button in the popup`)

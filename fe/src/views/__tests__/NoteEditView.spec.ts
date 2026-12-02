@@ -162,7 +162,7 @@ describe('NoteEditView', () => {
       const wrapper = await open()
       await type(wrapper, 'milk, eggs')
       expect(wrapper.get('[role=alert]').text()).toContain('changed somewhere else')
-      expect(wrapper.get('[role=dialog]').text()).toContain('changed somewhere else')
+      expect(wrapper.get('dialog[open]').text()).toContain('changed somewhere else')
       return wrapper
     }
 
@@ -196,9 +196,9 @@ describe('NoteEditView', () => {
 
     it('asks again after the popup is dismissed', async () => {
       const wrapper = await conflicted()
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      wrapper.get<HTMLDialogElement>('dialog').element.close()
       await flushPromises()
-      expect(wrapper.find('[role=dialog]').exists()).toBe(false)
+      expect(wrapper.find('dialog[open]').exists()).toBe(false)
       expect(wrapper.get('textarea').element.value).toBe('milk, eggs')
 
       await wrapper.get('[role=alert] button').trigger('click')
@@ -211,7 +211,7 @@ describe('NoteEditView', () => {
       await wrapper.setProps({ id: 'n2' })
       await flushPromises()
       expect(apiClient.notes.getNoteById).toHaveBeenLastCalledWith('n2')
-      expect(wrapper.find('[role=dialog]').exists()).toBe(false)
+      expect(wrapper.find('dialog[open]').exists()).toBe(false)
       expect(wrapper.find('[role=alert]').exists()).toBe(false)
     })
   })
