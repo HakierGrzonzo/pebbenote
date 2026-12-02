@@ -64,6 +64,7 @@ services:
   be:
     build:
       context: ./be
+      target: base
     develop:
       watch:
         - action: sync
@@ -115,6 +116,7 @@ services:
   worker:
     build:
       context: ./be
+      target: base
     develop:
       watch:
         - action: sync
