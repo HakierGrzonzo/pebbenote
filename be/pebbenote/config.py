@@ -36,6 +36,9 @@ class AppSettings(BaseSettings):
     # The built web frontend, served on every path the API doesn't use. Unset
     # in dev, where Vite serves it.
     STATIC_DIR: Path | None = None
+    # Where the frontend runs when the backend doesn't serve it (the Vite dev
+    # server), share links on the backend's URL are redirected there
+    FRONTEND_URL: str | None = None
 
     REDIS_URL: str = "redis://localhost:6379"
     # How long POST /action/ waits for the LLM before answering 202 Accepted

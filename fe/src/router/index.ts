@@ -7,6 +7,7 @@ import HomeView from '../views/HomeView.vue'
 import SignedOutView from '../views/SignedOutView.vue'
 import NoteEditView from '@/views/NoteEditView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
+import SharedNoteView from '@/views/SharedNoteView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -43,6 +44,14 @@ export function createAppRouter(history: RouterHistory) {
           { path: 'notes/:id', name: 'note-edit', component: NoteEditView, props: true },
           { path: ':pathMatch(.*)*', name: 'not-found', component: NotFoundView },
         ],
+      },
+      {
+        // The links made by POST /api/note/{id}/share, for people without an account
+        path: '/shared/:token',
+        name: 'shared-note',
+        component: SharedNoteView,
+        props: true,
+        meta: { public: true },
       },
       {
         path: '/auth/callback',

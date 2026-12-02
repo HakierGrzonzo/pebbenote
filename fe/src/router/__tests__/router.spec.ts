@@ -57,7 +57,7 @@ describe('protected pages', () => {
 })
 
 describe('public pages', () => {
-  it.each(['/signed-out', '/auth/error'])('%s opens signed out', async (path) => {
+  it.each(['/signed-out', '/auth/error', '/shared/token'])('%s opens signed out', async (path) => {
     expect((await open(path)).path).toBe(path)
     expect(auth.getAccessToken).not.toHaveBeenCalled()
     expect(auth.signIn).not.toHaveBeenCalled()

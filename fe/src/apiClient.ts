@@ -20,3 +20,9 @@ export const apiClient = new AppClient({
   BASE: import.meta.env.VITE_BACKEND_URL,
   TOKEN: getToken,
 })
+
+// For the pages anyone can open, like shared notes: never sends a token, so a
+// visitor without an account is never sent to the login
+export const publicApiClient = new AppClient({
+  BASE: import.meta.env.VITE_BACKEND_URL,
+})

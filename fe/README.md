@@ -18,6 +18,23 @@ npm run openapi           # regenerate src/api/ from the local backend
 backend running locally (`docker compose up`), it reads
 `http://localhost:8000/openapi.json`.
 
+## State
+
+Keep the state of one thing in one `ref`, typed as a union of the states it
+can be in, instead of several refs or booleans that have to change together:
+
+```ts
+type Share =
+  | { state: 'idle' }
+  | { state: 'sharing' }
+  | { state: 'failed' }
+  | { state: 'shared'; url: string; copied: boolean }
+const share = ref<Share>({ state: 'idle' })
+```
+
+The template then checks `share.state`, and TypeScript only lets it read
+`share.url` where the state is `'shared'`.
+
 ## Sign in
 
 Every page needs a Keycloak sign in, unless its route has `meta: { public: true }`.
@@ -29,7 +46,9 @@ client and the `oidc-client-ts` library. The code is in `src/auth/`.
 - `auth.getAccessToken()` refreshes the token when needed. Refresh tokens are
   single use, so don't refresh in any other way.
 - Call the backend with `apiClient` from `src/apiClient.ts`, it sends the
-  token. When the session has ended it goes to the login instead.
+  token. When the session has ended it goes to the login instead. Public
+  pages, like the shared note at `/shared/:token`, use `publicApiClient`,
+  which never sends a token or starts a sign in.
 - Signing out ends the Keycloak session too. Other tabs can use their access
   token until it expires, 10 minutes at most.
 

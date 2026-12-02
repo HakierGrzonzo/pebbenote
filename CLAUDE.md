@@ -90,6 +90,11 @@ The `fe-test` pre-commit hook runs the Vitest suite when a commit touches
 The CI lint and format jobs run `npm run lint-check` and
 `npm run format-check`, which report problems without fixing them.
 
+Component state: one `ref` per thing that changes together, typed as a union
+of its states (`{ state: 'idle' } | { state: 'failed' } | { state: 'shared'; url: string }`),
+not several refs or booleans that have to be kept in step (`sharing`,
+`shareFailed`, `shareLink`). See `share` in `src/views/NoteEditView.vue`.
+
 ### Lint and format
 
 `pre-commit run --all-files` from the repo root: ruff for Python, eslint and

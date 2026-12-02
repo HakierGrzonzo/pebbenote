@@ -1,0 +1,12 @@
+/* generated using openapi-typescript-codegen -- do not edit */
+/* istanbul ignore file */
+/* tslint:disable */
+/* eslint-disable */
+/**
+ * What a link shows of a note, without its id
+ */
+export type SharedNoteModel = {
+  title: string
+  content: string
+  updated_at: string
+}

@@ -132,15 +132,16 @@ migrations again, or `ALTER ROLE` by hand.
 the stack doesn't start without it. Anyone with a link can view its note
 without signing in, until it expires after 7 days or the note is deleted.
 Links can't be cancelled one by one, changing the secret cancels them all. They
-are opened at `/shared/` on the backend, so a reverse proxy must not ask for a
-login there. They also show up in the access logs and traces in Grafana.
+are opened at `/shared/` on the backend, a page of the web frontend that reads
+the note from `/api/shared/`, so a reverse proxy must not ask for a login on
+either. They also show up in the access logs and traces in Grafana.
 
 Grafana with the backend's telemetry is published on `GRAFANA_PORT` (default
 3000), meant to be put behind a reverse proxy on the LAN.
 
 The `be` container serves the web frontend too: its image builds `fe/` and
-FastAPI serves the files on every path outside `/api` and `/shared`, with `index.html`
-for the frontend's own routes (like `/auth/callback`). A reverse proxy sends
+FastAPI serves the files on every path outside `/api`, with `index.html`
+for the frontend's own routes (like `/auth/callback` and `/shared/`). A reverse proxy sends
 the whole domain to `BE_PORT`. The allowed URLs are set on the `pebbenote-web`
 client. For another domain, change them in `keycloak/pebbenote-realm.json`
 before the client is created, or in the Keycloak admin console after that,
