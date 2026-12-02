@@ -16,7 +16,7 @@ export class InstructionsService {
   public listInstructions(): CancelablePromise<InstructionsModel> {
     return this.httpRequest.request({
       method: "GET",
-      url: "/instruction/",
+      url: "/api/instruction/",
     });
   }
   /**
@@ -34,7 +34,7 @@ export class InstructionsService {
   ): CancelablePromise<InstructionsModel> {
     return this.httpRequest.request({
       method: "PUT",
-      url: "/instruction/",
+      url: "/api/instruction/",
       query: {
         apply: apply,
       },

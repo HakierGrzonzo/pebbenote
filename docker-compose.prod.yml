@@ -20,6 +20,8 @@ x-be-env: &be-env
   OIDC_AUDIENCE: "pebbenote-be"
   SHARE_LINK_SECRET: ${SHARE_LINK_SECRET:?}
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-lgtm:4318"
+  # No API docs, and / is the web frontend
+  ENVIRONMENT: stage
 
 services:
   db:
@@ -84,8 +86,12 @@ services:
       - lgtm_data:/data
 
   be:
+    # Also serves the web frontend, built from fe/ into the image
     build:
       context: ./be
+      target: prod
+      additional_contexts:
+        fe: ./fe
     environment:
       <<: *be-env
       OTEL_SERVICE_NAME: pebbenote-be
@@ -102,6 +108,7 @@ services:
   worker:
     build:
       context: ./be
+      target: base
     environment:
       <<: *be-env
       OTEL_SERVICE_NAME: pebbenote-worker

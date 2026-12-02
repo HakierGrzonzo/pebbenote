@@ -43,6 +43,20 @@ async function deleteNote(note: NoteModel) {
   await loadNotes()
 }
 
+async function setDefault(note: NoteModel) {
+  if (!Array.isArray(notes.value)) {
+    return
+  }
+  actionError.value = null
+  notes.value = notes.value.map((n) => ({ ...n, is_default: n.note_id === note.note_id }))
+  try {
+    await apiClient.notes.setDefaultNote(note.note_id)
+  } catch {
+    actionError.value = `Couldn't make "${note.title}" the default`
+  }
+  await loadNotes()
+}
+
 async function createNote() {
   actionError.value = null
   try {
@@ -79,27 +93,28 @@ async function createNote() {
         </td>
         <td>
           <FancyButton :to="`/notes/${note.note_id}`">Edit</FancyButton>
+          <FancyButton :disabled="note.is_default" @click="() => setDefault(note)">
+            Make default
+          </FancyButton>
           <FancyButton @click="() => deleteNote(note)">Delete</FancyButton>
-        </td>
-      </tr>
-      <tr>
-        <td />
-        <td>
-          <FancyButton @click="createNote">Create new note</FancyButton>
         </td>
       </tr>
     </tbody>
   </table>
+  <FancyButton @click="createNote">Create new note</FancyButton>
 </template>
 
 <style lang="css" scoped>
 table {
   margin: 16px auto;
-  min-width: 400px;
+  width: 100%;
 }
 
 th:first-child {
   text-align: left;
+}
+th:last-child {
+  text-align: right;
 }
 
 td:first-child {
@@ -110,6 +125,10 @@ td:last-child {
   display: flex;
   gap: 16px;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
+}
+
+td {
+  margin-block: 8px;
 }
 </style>

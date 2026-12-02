@@ -17,7 +17,7 @@ def _get_kwargs(
 ) -> dict[str, Any]:
     _kwargs: dict[str, Any] = {
         "method": "put",
-        "url": "/note/{note_id}/default".format(
+        "url": "/api/note/{note_id}/default".format(
             note_id=quote(str(note_id), safe=""),
         ),
     }

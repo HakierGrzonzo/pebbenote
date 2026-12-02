@@ -122,14 +122,14 @@ class ViewSharedNoteTestCase(SharingTestCase):
 class ShareNoteTestCase(SharingTestCase):
     async def test_needs_login(self):
         note = await self.create_note()
-        response = await self.client.post(f"/note/{note.note_id}/share")
+        response = await self.client.post(f"/api/note/{note.note_id}/share")
         self.assertEqual(response.status_code, 401)
 
     async def test_link_opens_the_note(self):
         self.sign_in()
         note = await self.create_note()
 
-        response = await self.client.post(f"/note/{note.note_id}/share")
+        response = await self.client.post(f"/api/note/{note.note_id}/share")
 
         self.assertEqual(response.status_code, 200)
         link = response.json()
@@ -146,17 +146,26 @@ class ShareNoteTestCase(SharingTestCase):
         note = await self.create_note()
         await self.repository.set_default_note(note.note_id)
 
-        response = await self.client.post("/note/default/share")
+        response = await self.client.post("/api/note/default/share")
 
         link = verify_share_token(response.json()["path"].removeprefix("/shared/"))
         self.assertEqual(link.note_id, note.note_id)
         self.assertEqual(link.owner, self.user)
+
+    async def test_path_without_api_still_works(self):
+        # Watchapps and CLIs released before the API moved to /api
+        self.sign_in()
+        note = await self.create_note()
+
+        response = await self.client.post(f"/note/{note.note_id}/share")
+
+        self.assertEqual(response.status_code, 200)
 
     async def test_cannot_share_another_users_note(self):
         self.sign_in()
         async with as_user(self.session, "Someone else"):
             note = await self.create_note()
 
-        response = await self.client.post(f"/note/{note.note_id}/share")
+        response = await self.client.post(f"/api/note/{note.note_id}/share")
 
         self.assertEqual(response.status_code, 404)

@@ -9,6 +9,7 @@ from fastapi.routing import APIRoute
 from .actions.router import action_router
 from .auth import get_current_user
 from .config import settings
+from .frontend import mount_frontend
 from .instructions.router import instruction_router
 from .notes.exceptions import NoteDoesNotExist
 from .notes.router import note_router
@@ -79,8 +80,19 @@ async def version_conflict_handler(request: Request, exc: VersionConflict):
 
 app.add_exception_handler(InvalidShareLink, invalid_share_link_handler)
 
-app.include_router(note_router, dependencies=[Depends(get_current_user)])
-app.include_router(action_router, dependencies=[Depends(get_current_user)])
-app.include_router(instruction_router, dependencies=[Depends(get_current_user)])
+# Also without /api for the watchapps and CLIs released before the move, out of
+# the schema so generated clients only know /api
+for prefix, include_in_schema in [("/api", True), ("", False)]:
+    for router in [note_router, action_router, instruction_router]:
+        app.include_router(
+            router,
+            prefix=prefix,
+            dependencies=[Depends(get_current_user)],
+            include_in_schema=include_in_schema,
+        )
 # No login, the signed link in the URL is what gives access
 app.include_router(shared_router)
+
+# Last, so it only gets the paths no route above matched
+if settings.STATIC_DIR:
+    mount_frontend(app, settings.STATIC_DIR)

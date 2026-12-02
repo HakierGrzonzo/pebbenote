@@ -23,12 +23,18 @@ const { to } = defineProps<{ to?: RouteLocationRaw }>()
   top: 0;
   left: 0;
   transition: all 200ms ease-in-out;
-  &:hover {
+  &:hover:not(:disabled) {
     background-color: var(--background);
     border-color: var(--color3);
     top: -3px;
     left: -5px;
     box-shadow: 5px 3px 0px var(--color3);
+  }
+  &:disabled {
+    color: var(--color8);
+    background-color: var(--background);
+    border-color: var(--color8);
+    cursor: not-allowed;
   }
 }
 </style>

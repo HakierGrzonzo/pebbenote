@@ -1,4 +1,5 @@
 import secrets
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
@@ -32,6 +33,9 @@ class AppSettings(BaseSettings):
     OIDC_JWKS_URL: str | None = None
 
     ENVIRONMENT: EnvironmentKinds = "local"
+    # The built web frontend, served on every path the API doesn't use. Unset
+    # in dev, where Vite serves it.
+    STATIC_DIR: Path | None = None
 
     REDIS_URL: str = "redis://localhost:6379"
     # How long POST /action/ waits for the LLM before answering 202 Accepted

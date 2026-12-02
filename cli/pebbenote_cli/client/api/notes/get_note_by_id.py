@@ -23,7 +23,7 @@ def _get_kwargs(
 
     _kwargs: dict[str, Any] = {
         "method": "get",
-        "url": "/note/{note_id}".format(
+        "url": "/api/note/{note_id}".format(
             note_id=quote(str(note_id), safe=""),
         ),
     }

@@ -21,7 +21,7 @@ export class ActionsService {
   ): CancelablePromise<NoteModel | ActionAcceptedModel> {
     return this.httpRequest.request({
       method: "POST",
-      url: "/action/",
+      url: "/api/action/",
       body: requestBody,
       mediaType: "application/json",
       errors: {
