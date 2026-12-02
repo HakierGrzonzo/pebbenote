@@ -5,6 +5,7 @@ import AuthCallbackView from '../views/AuthCallbackView.vue'
 import AuthErrorView from '../views/AuthErrorView.vue'
 import HomeView from '../views/HomeView.vue'
 import SignedOutView from '../views/SignedOutView.vue'
+import NoteEditView from '@/views/NoteEditView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -36,7 +37,10 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/',
         component: AppLayout,
-        children: [{ path: '', name: 'home', component: HomeView }],
+        children: [
+          { path: '', name: 'home', component: HomeView },
+          { path: 'notes/:id', name: 'note-edit', component: NoteEditView, props: true },
+        ],
       },
       {
         path: '/auth/callback',

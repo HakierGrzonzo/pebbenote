@@ -23,6 +23,7 @@
   "dependencies": {
     "oidc-client-ts": "^3.5.0",
     "vue": "^3.5.42",
+    "vue-debounce": "^6.0.0",
     "vue-router": "^5.3.1"
   },
   "devDependencies": {
