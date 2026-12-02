@@ -17,6 +17,18 @@ describe('FancyButton', () => {
     expect(clicked).toBe(1)
   })
 
+  it('does not pass clicks on when disabled', async () => {
+    let clicked = 0
+    const wrapper = mount(FancyButton, {
+      slots: { default: 'Save' },
+      attrs: { disabled: true, onClick: () => clicked++ },
+    })
+    const button = wrapper.get('button')
+    expect(button.attributes('disabled')).toBeDefined()
+    await button.trigger('click')
+    expect(clicked).toBe(0)
+  })
+
   it('is a link with `to`', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
