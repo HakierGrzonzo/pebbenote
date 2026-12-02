@@ -52,9 +52,8 @@ client and the `oidc-client-ts` library. The code is in `src/auth/`.
 - Signing out ends the Keycloak session too. Other tabs can use their access
   token until it expires, 10 minutes at most.
 
-On a realm older than the `pebbenote-web` client, run
-`../keycloak/add-web-client.sh` once. Keycloak only redirects back to the URLs
-set there, so the dev server always uses port 5173. Open it as `localhost`, not
+The `pebbenote-web` client comes from `../keycloak/tofu.sh dev apply`.
+Keycloak only redirects back to the URLs in `../keycloak/tofu/dev.tfvars`, so the dev server always uses port 5173. Open it as `localhost`, not
 `127.0.0.1`. `npm run preview` can't sign in, its URL isn't one of them.
 
 `.env` (local) and `.env.production` set where the services are. To change them

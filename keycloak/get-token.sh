@@ -36,8 +36,8 @@ admin() {
 
 clients=$(admin "$ADMIN_API/clients" -G --data-urlencode "clientId=$CLIENT_ID")
 if [ "$(jq length <<<"$clients")" -eq 0 ]; then
-  # The audience scope makes the backend accept the token. The realm import
-  # has no "basic" scope, so the sub claim gets its own mapper.
+  # The audience scope makes the backend accept the token. Without the
+  # "basic" scope, the sub claim gets its own mapper.
   admin -X POST "$ADMIN_API/clients" -d @- <<EOF
 {
   "clientId": "$CLIENT_ID",

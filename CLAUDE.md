@@ -111,6 +111,11 @@ the models pulled). The `be` and `worker` containers sync and reload `be/`, but
 migrations are manual:
 `docker compose exec be poetry run alembic upgrade head`.
 
+The Keycloak realm is OpenTofu config in `keycloak/tofu/`: apply changes with
+`keycloak/tofu.sh dev apply` (local state per workspace, `dev` and `prod`),
+and check `keycloak/tofu.sh dev plan` shows no changes after. Keep only the
+real clients there, `get-token.sh` makes the `pebbenote-dev` client itself.
+
 Get a token with password login (local only, creates the `pebbenote-dev`
 client and the user through the Keycloak admin API when missing):
 
