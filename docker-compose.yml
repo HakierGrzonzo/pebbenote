@@ -89,6 +89,8 @@ services:
       OIDC_AUDIENCE: "pebbenote-be"
       # Local only, fixed so links keep working when the backend reloads
       SHARE_LINK_SECRET: "local-only-share-link-secret-0123456789"
+      # Share links on the backend's URL open in the Vite dev server
+      FRONTEND_URL: "http://localhost:5173"
       REDIS_URL: "redis://localhost:6379"
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://localhost:4318"
       OTEL_SERVICE_NAME: pebbenote-be

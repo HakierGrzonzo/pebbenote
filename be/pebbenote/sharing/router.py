@@ -1,34 +1,20 @@
-from datetime import UTC
-from pathlib import Path
-
 from fastapi import APIRouter, Request, Response, status
-from fastapi.responses import HTMLResponse, JSONResponse
-from fastapi.templating import Jinja2Templates
+from fastapi.responses import JSONResponse, RedirectResponse
 
+from pebbenote.config import settings
 from pebbenote.notes.exceptions import NoteDoesNotExist
 
 from .dependencies import CurrentShareLink, SharedNoteRepository
 from .exceptions import InvalidShareLink
 from .schemas import SharedNoteModel
 
-# Opened in a browser by people without an account, so not behind the login
-# and not in the schema the API clients are generated from
-shared_router = APIRouter(prefix="/shared", include_in_schema=False)
-
-# Escapes what it puts into .html templates
-# No login either, the signed link in the path is what gives access
+# No login, the signed link in the path is what gives access
 shared_api_router = APIRouter(prefix="/shared", tags=["Sharing"])
 
-templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
-
-HEADERS = {
-    "Cache-Control": "no-store",
-    # The URL is all it takes to read the note, keep it from spreading
-    "Referrer-Policy": "no-referrer",
-    "X-Robots-Tag": "noindex",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
-}
-
+# Links are /shared/{token} on the backend's URL. The web frontend shows them,
+# from the same origin when the backend serves it. Without it, as in dev, they
+# go to where the dev server runs.
+shared_redirect_router = APIRouter(prefix="/shared", include_in_schema=False)
 
 API_HEADERS = {
     "Cache-Control": "no-store",
@@ -56,35 +42,21 @@ async def get_shared_note(
     )
 
 
-@shared_router.get("/{token}", response_class=HTMLResponse)
-async def view_shared_note(
-    request: Request,
-    link: CurrentShareLink,
-    repository: SharedNoteRepository,
-) -> HTMLResponse:
-    try:
-        note = await repository.get_note_by_id(link.note_id)
-    except NoteDoesNotExist as e:
-        raise InvalidShareLink from e
-
-    return templates.TemplateResponse(
-        request, "note.html", {"note": note, "utc": UTC}, headers=HEADERS
+@shared_redirect_router.get("/{token}")
+def redirect_to_frontend(token: str) -> RedirectResponse:
+    # The frontend checks the token, a redirect doesn't need to
+    return RedirectResponse(
+        f"{settings.FRONTEND_URL}/shared/{token}",
+        headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"},
     )
 
 
 async def invalid_share_link_handler(
     request: Request, exc: InvalidShareLink
-) -> Response:
+) -> JSONResponse:
     """The same answer whatever is wrong with the link"""
-    if request.url.path.startswith("/api/"):
-        return JSONResponse(
-            status_code=status.HTTP_404_NOT_FOUND,
-            content={"detail": "Share link is not valid"},
-            headers=API_HEADERS,
-        )
-    return templates.TemplateResponse(
-        request,
-        "unavailable.html",
+    return JSONResponse(
         status_code=status.HTTP_404_NOT_FOUND,
-        headers=HEADERS,
+        content={"detail": "Share link is not valid"},
+        headers=API_HEADERS,
     )

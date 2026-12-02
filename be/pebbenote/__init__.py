@@ -17,7 +17,7 @@ from .sharing.exceptions import InvalidShareLink
 from .sharing.router import (
     invalid_share_link_handler,
     shared_api_router,
-    shared_router,
+    shared_redirect_router,
 )
 from .telemetry import setup_telemetry
 from .versioning import VersionConflict
@@ -96,7 +96,8 @@ for prefix, include_in_schema in [("/api", True), ("", False)]:
         )
 # No login, the signed link in the URL is what gives access
 app.include_router(shared_api_router, prefix="/api")
-app.include_router(shared_router)
+if settings.FRONTEND_URL and not settings.STATIC_DIR:
+    app.include_router(shared_redirect_router)
 
 # Last, so it only gets the paths no route above matched
 if settings.STATIC_DIR:

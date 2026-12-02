@@ -9,6 +9,12 @@ from starlette.types import Scope
 # Vite puts a hash of the content in these names
 IMMUTABLE = "public, max-age=31536000, immutable"
 
+# The token of a shared note is in the URL, keep it from spreading
+SHARED_HEADERS = {
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex",
+}
+
 
 class SPAStaticFiles(StaticFiles):
     """The built frontend, with index.html for the paths of its own router."""
@@ -25,6 +31,8 @@ class SPAStaticFiles(StaticFiles):
         else:
             # index.html names the current assets, check it every time
             response.headers["Cache-Control"] = "no-cache"
+        if path.startswith("shared/"):
+            response.headers.update(SHARED_HEADERS)
         return response
 
 
