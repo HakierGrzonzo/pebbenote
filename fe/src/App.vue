@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
+import PopupHost from '@/components/PopupHost.vue'
 </script>
 
 <template>
   <RouterView />
+  <PopupHost />
 </template>
 
 <style lang="css">
