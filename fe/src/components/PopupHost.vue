@@ -53,7 +53,6 @@ dialog {
   color: var(--foreground);
   background-color: var(--background);
   border: 1px solid var(--color2);
-  box-shadow: 5px 3px 0px var(--color3);
 }
 
 dialog::backdrop {
