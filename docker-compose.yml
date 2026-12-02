@@ -50,7 +50,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    restart: on-failure
 
   # OpenTelemetry collector with Tempo, Loki, Prometheus and Grafana (:3000)
   otel-lgtm:
@@ -99,6 +98,19 @@ services:
         condition: service_healthy
     restart: on-failure
     entrypoint: poetry run uvicorn pebbenote:app --host 0.0.0.0 --port 8000 --reload
+
+  fe-dev:
+    build:
+      context: ./fe
+    network_mode: host
+    develop:
+      watch:
+        - action: sync
+          path: ./fe/
+          target: /app
+          initial_sync: true
+        - action: rebuild
+          path: ./fe/package.json
 
   worker:
     build:

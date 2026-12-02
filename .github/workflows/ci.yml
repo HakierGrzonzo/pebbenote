@@ -19,10 +19,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: pebbenote/package-lock.json
+          cache-dependency-path: |
+            pebbenote/package-lock.json
+            fe/package-lock.json
 
-      # The eslint hook runs from pebbenote/node_modules
+      # The eslint and fe hooks run from pebbenote/node_modules and
+      # fe/node_modules
       - run: npm ci --prefix pebbenote
+      - run: npm ci --prefix fe
 
       - uses: actions/cache@v4
         with:
@@ -113,3 +117,71 @@ jobs:
 
       - run: npm ci
       - run: npm test
+
+  fe-lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: fe/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint-check
+
+  fe-format:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: fe/package-lock.json
+
+      - run: npm ci
+      - run: npm run format-check
+
+  fe-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: fe/package-lock.json
+
+      - run: npm ci
+      - run: npm run test:unit -- --run
+
+  fe-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: fe/package-lock.json
+
+      - run: npm ci
+      - run: npm run build

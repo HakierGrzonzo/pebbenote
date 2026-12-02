@@ -11,6 +11,7 @@ A simple, ollama powered note taking app for the pebble smartwatch!
     - Notes can be shared with a link, viewed in a browser without an account
 - A pebble watchapp that can view a note and supports dictation on `select` key press
     - Written in C, TS and uses a generated OpenAPI client!
+- A Vue web frontend (only the Keycloak sign in so far)
 
 Sign in and manage your notes from the app's settings page in the Pebble phone app.
 
@@ -43,12 +44,22 @@ docker compose up --build --watch
 
 Then, run the migrations via `docker compose exec be poetry run alembic upgrade head`
 
+Keycloak imports `keycloak/pebbenote-realm.json` only when the realm doesn't exist
+yet. On an older realm, run `keycloak/add-web-client.sh` once to add
+`pebbenote-web`, the client the web frontend signs in with.
+
 Traces, metrics and logs of the API and the worker go over OpenTelemetry to the
 `otel-lgtm` container: open Grafana at http://localhost:3000 and use Explore
 (Tempo for traces, Prometheus for metrics, Loki for logs). One dictation is one
 trace, from the request through the queued task to Postgres and Ollama. The
 backend exports only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (tests run
 without it); `OTEL_SDK_DISABLED=true` turns it off.
+
+In the `./fe` folder, run:
+
+- `npm install`, to install js dependencies and tooling
+- `npm run dev`, to start the frontend dev server
+- `npm run openapi`, to regenerate the openapi client from local BE.
 
 In the `./pebbenote` folder, run:
 
@@ -104,6 +115,14 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 docker compose -f docker-compose.prod.yml --env-file .env.prod exec be poetry run alembic upgrade head
 ```
 
+If the Keycloak realm is older than the `pebbenote-web` client, add it once,
+with the admin login of that Keycloak:
+
+```bash
+KEYCLOAK_URL=https://auth.example.com KC_ADMIN=... KC_ADMIN_PASSWORD=... \
+  keycloak/add-web-client.sh
+```
+
 The backend connects as `pebbenote_app`, a role the migrations create with
 `POSTGRES_APP_PASSWORD` from the env file. Row level security limits it to
 the signed-in user's rows. To change the password, set it and run the
@@ -118,3 +137,13 @@ login there. They also show up in the access logs and traces in Grafana.
 
 Grafana with the backend's telemetry is published on `GRAFANA_PORT` (default
 3000), meant to be put behind a reverse proxy on the LAN.
+
+The compose file doesn't serve the web frontend yet. Its production build
+(`npm run build` in `fe/`) expects to share the backend's origin, so a reverse
+proxy has to send `/note`, `/action`, `/instruction` and `/shared`, with
+everything below them, to the backend. Everything else goes to the files in
+`fe/dist`, with `index.html` for paths that aren't a file (like
+`/auth/callback`). The allowed URLs are set on the `pebbenote-web` client. For
+another domain, change them in `keycloak/pebbenote-realm.json` before the client
+is created, or in the Keycloak admin console after that, and set the issuer
+in `fe/.env.production`.
