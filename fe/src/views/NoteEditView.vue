@@ -2,15 +2,26 @@
 import type { NoteModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import { isApiError } from '@/apiErrors'
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import NotFoundView from './NotFoundView.vue'
 
 const { id } = defineProps<{ id: string }>()
 const note = ref<null | NoteModel>(null)
 const loadState = ref<'loading' | 'ready' | 'not-found' | 'error'>('loading')
+const noteContent = ref<string>('')
+const saving = ref(false)
+// The note as it is now on the server, after another edit beat ours
+const conflict = ref<NoteModel | null>(null)
+const saveError = ref<'deleted' | 'failed' | null>(null)
+
+const unsaved = computed(() => note.value !== null && noteContent.value !== note.value.content)
 
 async function getNote() {
+  // Text of the note open before still goes to that note
+  await save()
   loadState.value = 'loading'
+  conflict.value = null
+  saveError.value = null
   try {
     note.value = await apiClient.notes.getNoteById(id)
   } catch (e) {
@@ -22,20 +33,23 @@ async function getNote() {
   loadState.value = 'ready'
 }
 
-watch(() => id, getNote, { immediate: true })
+// One save at a time, each sends the text as it is when it starts, so text
+// typed during a save goes out right after it
+let saves: Promise<void> = Promise.resolve()
 
-const noteContent = ref<string>('')
-const saving = ref<'saving' | 'saved'>('saved')
-// The note as it is now on the server, after another edit beat ours
-const conflict = ref<NoteModel | null>(null)
-const saveError = ref<'deleted' | 'failed' | null>(null)
+function save(): Promise<void> {
+  saves = saves.then(saveIfChanged)
+  return saves
+}
 
-async function saveNote(newContent: string) {
+async function saveIfChanged() {
   if (note.value === null || conflict.value !== null || saveError.value === 'deleted') return
-  saving.value = 'saving'
+  const content = noteContent.value
+  if (content === note.value.content) return
+  saving.value = true
   try {
-    note.value = await apiClient.notes.editNoteById(id, {
-      content: newContent,
+    note.value = await apiClient.notes.editNoteById(note.value.note_id, {
+      content,
       base_version: note.value.version,
     })
     saveError.value = null
@@ -48,7 +62,7 @@ async function saveNote(newContent: string) {
       saveError.value = 'failed'
     }
   } finally {
-    saving.value = 'saved'
+    saving.value = false
   }
 }
 
@@ -61,13 +75,20 @@ function loadTheirs() {
 function keepMine() {
   note.value = conflict.value
   conflict.value = null
-  saveNote(noteContent.value)
+  save()
 }
 
+function warnBeforeClosing(event: BeforeUnloadEvent) {
+  if (unsaved.value) event.preventDefault()
+}
+
+watch(() => id, getNote, { immediate: true })
+
+onMounted(() => window.addEventListener('beforeunload', warnBeforeClosing))
+
 onUnmounted(() => {
-  if (saving.value === 'saved' && noteContent.value !== note.value?.content) {
-    saveNote(noteContent.value)
-  }
+  window.removeEventListener('beforeunload', warnBeforeClosing)
+  save()
 })
 </script>
 
@@ -91,8 +112,9 @@ onUnmounted(() => {
     <p v-else-if="saveError === 'failed'" role="alert">
       Couldn't save, it is tried again when you type.
     </p>
-    <textarea v-model="noteContent" v-debounce:2s="saveNote" :readonly="saveError === 'deleted'" />
-    <p v-if="saving === 'saving'">Saving...</p>
+    <textarea v-model="noteContent" v-debounce:2s="save" :readonly="saveError === 'deleted'" />
+    <p v-if="saving">Saving...</p>
+    <p v-else-if="unsaved && !conflict && saveError === null">Unsaved changes</p>
   </template>
 </template>
 

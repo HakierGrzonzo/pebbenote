@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import vueDebounce from 'vue-debounce'
 import type { NoteModel, NoteViewModel } from '@/api'
 import { apiClient } from '@/apiClient'
@@ -39,6 +39,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.mocked(apiClient.notes.getNoteById).mockResolvedValue(loaded)
 })
+
+enableAutoUnmount(afterEach)
 
 afterEach(() => {
   vi.useRealTimers()
@@ -81,6 +83,7 @@ describe('NoteEditView', () => {
     const wrapper = await open()
     await wrapper.get('textarea').setValue('milk, eggs')
     wrapper.unmount()
+    await flushPromises()
     expect(apiClient.notes.editNoteById).toHaveBeenCalledExactlyOnceWith('n1', {
       content: 'milk, eggs',
       base_version: 1,
@@ -90,6 +93,7 @@ describe('NoteEditView', () => {
   it('does not save an unchanged note when leaving', async () => {
     const wrapper = await open()
     wrapper.unmount()
+    await flushPromises()
     expect(apiClient.notes.editNoteById).not.toHaveBeenCalled()
   })
 
@@ -214,5 +218,68 @@ describe('NoteEditView', () => {
       base_version: 1,
     })
     expect(wrapper.find('[role=alert]').exists()).toBe(false)
+  })
+
+  it('saves text typed during a save right after it', async () => {
+    let finishSave!: (note: NoteModel) => void
+    vi.mocked(apiClient.notes.editNoteById)
+      .mockImplementationOnce(() => new Promise((resolve) => (finishSave = resolve)) as never)
+      .mockResolvedValueOnce({ ...saved, content: 'milk, eggs, ham', version: 3 })
+    const wrapper = await open()
+    await type(wrapper, 'milk, eggs')
+    await type(wrapper, 'milk, eggs, ham')
+    expect(apiClient.notes.editNoteById).toHaveBeenCalledOnce()
+
+    finishSave({ ...saved, content: 'milk, eggs', version: 2 })
+    await flushPromises()
+    expect(apiClient.notes.editNoteById).toHaveBeenLastCalledWith('n1', {
+      content: 'milk, eggs, ham',
+      base_version: 2,
+    })
+    expect(wrapper.text()).not.toContain('Unsaved changes')
+  })
+
+  it('saves the latest text when leaving during a save', async () => {
+    let finishSave!: (note: NoteModel) => void
+    vi.mocked(apiClient.notes.editNoteById)
+      .mockImplementationOnce(() => new Promise((resolve) => (finishSave = resolve)) as never)
+      .mockResolvedValueOnce(saved)
+    const wrapper = await open()
+    await type(wrapper, 'milk, eggs')
+    await wrapper.get('textarea').setValue('milk, eggs, ham')
+    wrapper.unmount()
+
+    finishSave({ ...saved, content: 'milk, eggs', version: 2 })
+    await flushPromises()
+    expect(apiClient.notes.editNoteById).toHaveBeenLastCalledWith('n1', {
+      content: 'milk, eggs, ham',
+      base_version: 2,
+    })
+  })
+
+  it('warns before closing the tab only with unsaved text', async () => {
+    const closeTab = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const wrapper = await open()
+    expect(closeTab()).toBe(false)
+    await wrapper.get('textarea').setValue('milk, eggs')
+    expect(wrapper.text()).toContain('Unsaved changes')
+    expect(closeTab()).toBe(true)
+  })
+
+  it('saves the text of the previous note when the id changes', async () => {
+    vi.mocked(apiClient.notes.editNoteById).mockResolvedValue(saved)
+    const wrapper = await open()
+    await wrapper.get('textarea').setValue('milk, eggs')
+    await wrapper.setProps({ id: 'n2' })
+    await flushPromises()
+    expect(apiClient.notes.editNoteById).toHaveBeenCalledExactlyOnceWith('n1', {
+      content: 'milk, eggs',
+      base_version: 1,
+    })
+    expect(apiClient.notes.getNoteById).toHaveBeenLastCalledWith('n2')
   })
 })
