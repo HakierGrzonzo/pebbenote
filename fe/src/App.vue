@@ -40,4 +40,17 @@ html {
 body {
   margin: 0;
 }
+
+main {
+  margin-left: auto;
+  margin-right: auto;
+  max-width: 800px;
+}
+
+@media (max-width: 816px) {
+  main {
+    margin-left: 8px;
+    margin-right: 8px;
+  }
+}
 </style>
