@@ -85,6 +85,8 @@ cd fe && npm run test:unit -- --run && npm run build
 
 Vitest with jsdom, tests are `src/**/__tests__/*.spec.ts`. `npm run build`
 also type checks with `vue-tsc`, pre-commit does not. No services needed.
+The `fe-test` pre-commit hook runs the Vitest suite when a commit touches
+`fe/src` or the fe configs.
 The CI lint and format jobs run `npm run lint-check` and
 `npm run format-check`, which report problems without fixing them.
 

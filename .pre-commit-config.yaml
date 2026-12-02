@@ -41,6 +41,12 @@ repos:
         entry: npm --prefix fe run format
         pass_filenames: false
         files: ^fe/(src/|\.prettierrc\.json$|\.editorconfig$)
+      - id: fe-test
+        name: fe tests (vitest)
+        language: system
+        entry: npm --prefix fe run test:unit -- --run
+        pass_filenames: false
+        files: ^fe/(src/|vite(st)?\.config\.ts$|tsconfig.*\.json$|package(-lock)?\.json$)
       # Sends the prompts to the real models, needs Ollama with the models
       # pulled. Without it: SKIP=prompt-tests git commit ...
       - id: prompt-tests
