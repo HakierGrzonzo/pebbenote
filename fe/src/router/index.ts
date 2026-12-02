@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
 import { auth, NotSignedInError } from '@/auth'
+import AppLayout from '../layouts/AppLayout.vue'
 import AuthCallbackView from '../views/AuthCallbackView.vue'
 import AuthErrorView from '../views/AuthErrorView.vue'
 import HomeView from '../views/HomeView.vue'
@@ -34,8 +35,8 @@ export function createAppRouter(history: RouterHistory) {
     routes: [
       {
         path: '/',
-        name: 'home',
-        component: HomeView,
+        component: AppLayout,
+        children: [{ path: '', name: 'home', component: HomeView }],
       },
       {
         path: '/auth/callback',

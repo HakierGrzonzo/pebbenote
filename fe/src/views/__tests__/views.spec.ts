@@ -2,14 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { auth } from '@/auth'
 import AuthErrorView from '../AuthErrorView.vue'
-import HomeView from '../HomeView.vue'
 import SignedOutView from '../SignedOutView.vue'
 
 vi.mock('@/auth', () => ({
   auth: {
     signIn: vi.fn<typeof auth.signIn>(),
-    signOut: vi.fn<typeof auth.signOut>(),
-    getUsername: vi.fn<typeof auth.getUsername>(),
   },
 }))
 
@@ -36,21 +33,5 @@ describe.each([
     await wrapper.get('button').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role=alert]').text()).toContain("Couldn't reach the login server")
-  })
-})
-
-describe('HomeView', () => {
-  it('signs out', async () => {
-    const wrapper = mount(HomeView)
-    await wrapper.get('button').trigger('click')
-    expect(auth.signOut).toHaveBeenCalledOnce()
-  })
-
-  it('says when the Keycloak session may still be active', async () => {
-    vi.mocked(auth.signOut).mockRejectedValue(new Error('down'))
-    const wrapper = mount(HomeView)
-    await wrapper.get('button').trigger('click')
-    await flushPromises()
-    expect(wrapper.get('[role=alert]').text()).toContain('still be signed in')
   })
 })

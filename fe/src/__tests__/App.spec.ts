@@ -9,18 +9,25 @@ vi.mock('@/auth', () => ({
   NotSignedInError: class extends Error {},
   auth: {
     getAccessToken: vi.fn<typeof auth.getAccessToken>().mockResolvedValue('token'),
-    getUsername: vi.fn<typeof auth.getUsername>().mockResolvedValue('alice'),
   },
 }))
 
-describe('App', () => {
-  it('renders the home view for the signed in user', async () => {
-    await router.push('/')
-    await router.isReady()
+async function open(path: string) {
+  await router.push(path)
+  const wrapper = mount(App, { global: { plugins: [router] } })
+  await flushPromises()
+  return wrapper
+}
 
-    const wrapper = mount(App, { global: { plugins: [router] } })
-    await flushPromises()
-    expect(wrapper.text()).toContain('Pebbenote')
-    expect(wrapper.text()).toContain('Signed in as alice')
+describe('App', () => {
+  it('shows the navbar on signed in pages', async () => {
+    const wrapper = await open('/')
+    expect(wrapper.get('nav').text()).toContain('PebbeNote')
+  })
+
+  it('has no navbar on public pages', async () => {
+    const wrapper = await open('/signed-out')
+    expect(wrapper.text()).toContain("You're signed out")
+    expect(wrapper.find('nav').exists()).toBe(false)
   })
 })

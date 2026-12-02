@@ -9,7 +9,7 @@ import { auth } from '@/auth'
       <h1>PebbeNote</h1>
     </RouterLink>
     <div class="right-content">
-      <a @click="auth.signOut">Log Out</a>
+      <button type="button" @click="auth.signOut">Log Out</button>
     </div>
   </nav>
 </template>
@@ -31,13 +31,21 @@ nav {
     padding: 0;
     font-size: 24px;
   }
-  a {
+  a,
+  button {
     text-decoration: none;
     color: var(--foreground);
     transition: all ease-in-out 200ms;
     &:hover {
       color: var(--color3);
     }
+  }
+  button {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
   }
 }
 .right-content {
