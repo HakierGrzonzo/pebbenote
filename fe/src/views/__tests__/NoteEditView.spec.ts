@@ -4,6 +4,7 @@ import vueDebounce from 'vue-debounce'
 import type { NoteModel, NoteViewModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import NoteEditView from '../NoteEditView.vue'
+import { apiError } from '@/__tests__/apiError'
 
 vi.mock('@/apiClient', () => ({
   apiClient: {
@@ -27,7 +28,7 @@ const loaded: NoteViewModel = { ...saved, actions: [], last_modified: '' }
 async function open() {
   const wrapper = mount(NoteEditView, {
     props: { id: 'n1' },
-    global: { directives: { debounce: vueDebounce() } },
+    global: { directives: { debounce: vueDebounce() }, stubs: ['RouterLink'] },
   })
   await flushPromises()
   return wrapper
@@ -88,5 +89,36 @@ describe('NoteEditView', () => {
     const wrapper = await open()
     wrapper.unmount()
     expect(apiClient.notes.editNoteById).not.toHaveBeenCalled()
+  })
+
+  it.each([404, 422])('says when the note does not exist (%i)', async (status) => {
+    vi.mocked(apiClient.notes.getNoteById).mockRejectedValue(apiError(status))
+    const wrapper = await open()
+    expect(wrapper.text()).toContain("This note doesn't exist")
+    expect(wrapper.find('textarea').exists()).toBe(false)
+  })
+
+  it('retries when the note cannot load', async () => {
+    vi.mocked(apiClient.notes.getNoteById).mockRejectedValueOnce(apiError(500))
+    const wrapper = await open()
+    expect(wrapper.get('[role=alert]').text()).toContain("Couldn't load the note")
+
+    await wrapper.get('[role=alert] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(wrapper.get('textarea').element.value).toBe('milk')
+  })
+
+  it('loads the next note when the id changes', async () => {
+    const wrapper = await open()
+    vi.mocked(apiClient.notes.getNoteById).mockResolvedValue({
+      ...loaded,
+      note_id: 'n2',
+      title: 'Todo',
+    })
+    await wrapper.setProps({ id: 'n2' })
+    await flushPromises()
+    expect(apiClient.notes.getNoteById).toHaveBeenLastCalledWith('n2')
+    expect(wrapper.get('h2').text()).toBe('Todo')
   })
 })

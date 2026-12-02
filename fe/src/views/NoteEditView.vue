@@ -1,17 +1,28 @@
 <script setup lang="ts">
 import type { NoteModel } from '@/api'
 import { apiClient } from '@/apiClient'
-import { onMounted, onUnmounted, ref } from 'vue'
+import { isApiError } from '@/apiErrors'
+import { onUnmounted, ref, watch } from 'vue'
+import NotFoundView from './NotFoundView.vue'
 
 const { id } = defineProps<{ id: string }>()
 const note = ref<null | NoteModel>(null)
+const loadState = ref<'loading' | 'ready' | 'not-found' | 'error'>('loading')
 
 async function getNote() {
-  note.value = await apiClient.notes.getNoteById(id)
+  loadState.value = 'loading'
+  try {
+    note.value = await apiClient.notes.getNoteById(id)
+  } catch (e) {
+    // 422: the id is neither a UUID nor "default"
+    loadState.value = isApiError(e, 404, 422) ? 'not-found' : 'error'
+    return
+  }
   noteContent.value = note.value.content
+  loadState.value = 'ready'
 }
 
-onMounted(getNote)
+watch(() => id, getNote, { immediate: true })
 
 const noteContent = ref<string>('')
 const saving = ref<'saving' | 'saved'>('saved')
@@ -33,8 +44,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <p v-if="note === null">Loading...</p>
-  <template v-else>
+  <p v-if="loadState === 'loading'">Loading...</p>
+  <NotFoundView v-else-if="loadState === 'not-found'" message="This note doesn't exist" />
+  <p v-else-if="loadState === 'error'" role="alert">
+    Couldn't load the note
+    <button type="button" @click="getNote">Retry</button>
+  </p>
+  <template v-else-if="note">
     <h2>{{ note.title }}</h2>
     <textarea v-model="noteContent" v-debounce:2s="saveNote" />
     <p v-if="saving === 'saving'">Saving...</p>
