@@ -161,14 +161,16 @@ onUnmounted(() => {
     </div>
     <p v-if="shareFailed" role="alert">Couldn't make a link, try again.</p>
     <div v-else-if="shareLink" class="share" role="status">
+      <!-- Only to copy by hand, when the clipboard can't be used -->
       <input
+        v-if="!shareLink.copied"
         :value="shareLink.url"
         readonly
         aria-label="Link to the note"
         @focus="($event.target as HTMLInputElement).select()"
       />
       <p>
-        {{ shareLink.copied ? 'Copied. ' : '' }}Anyone with this link can view the note until
+        {{ shareLink.copied ? 'Link copied. ' : '' }}Anyone with this link can view the note until
         {{ shareExpiresAt }}.
       </p>
     </div>

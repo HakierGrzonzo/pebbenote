@@ -325,9 +325,9 @@ describe('NoteEditView', () => {
 
       expect(apiClient.notes.shareNote).toHaveBeenCalledExactlyOnceWith('n1')
       expect(writeText).toHaveBeenCalledExactlyOnceWith(url)
-      expect(wrapper.get<HTMLInputElement>('.share input').element.value).toBe(url)
+      expect(wrapper.find('.share input').exists()).toBe(false)
       expect(wrapper.get('[role=status]').text()).toContain(
-        'Copied. Anyone with this link can view the note until',
+        'Link copied. Anyone with this link can view the note until',
       )
     })
 
