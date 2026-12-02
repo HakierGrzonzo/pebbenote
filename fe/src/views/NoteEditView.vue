@@ -15,10 +15,13 @@ const saving = ref(false)
 // The note as it is now on the server, after another edit beat ours
 const conflict = ref<NoteModel | null>(null)
 const saveError = ref<'deleted' | 'failed' | null>(null)
-// The last link made for the open note
-const shareLink = ref<(ShareLinkModel & { url: string; copied: boolean }) | null>(null)
-const sharing = ref(false)
-const shareFailed = ref(false)
+// Sharing the open note, with the link it made last
+type Share =
+  | { state: 'idle' }
+  | { state: 'sharing' }
+  | { state: 'failed' }
+  | ({ state: 'shared'; url: string; copied: boolean } & ShareLinkModel)
+const share = ref<Share>({ state: 'idle' })
 
 // Aborted when another note opens or the view goes, closing its popups
 let shown = new AbortController()
@@ -33,8 +36,7 @@ async function getNote() {
   loadState.value = 'loading'
   conflict.value = null
   saveError.value = null
-  shareLink.value = null
-  shareFailed.value = false
+  share.value = { state: 'idle' }
   try {
     note.value = await apiClient.notes.getNoteById(id)
   } catch (e) {
@@ -97,11 +99,10 @@ async function askAboutConflict() {
   else save()
 }
 
-async function share() {
+async function shareNote() {
   if (note.value === null) return
   const noteId = note.value.note_id
-  sharing.value = true
-  shareFailed.value = false
+  share.value = { state: 'sharing' }
   try {
     const link = await apiClient.notes.shareNote(noteId)
     // Another note opened meanwhile
@@ -115,17 +116,17 @@ async function share() {
     } catch {
       // No clipboard access, the link is shown to copy by hand
     }
-    shareLink.value = { ...link, url, copied }
+    share.value = { state: 'shared', ...link, url, copied }
   } catch {
-    shareFailed.value = true
-  } finally {
-    sharing.value = false
+    // Another note opened meanwhile, it has its own state
+    if (note.value?.note_id !== noteId) return
+    share.value = { state: 'failed' }
   }
 }
 
 const shareExpiresAt = computed(() =>
-  shareLink.value
-    ? new Date(shareLink.value.expires_at).toLocaleString(undefined, {
+  share.value.state === 'shared'
+    ? new Date(share.value.expires_at).toLocaleString(undefined, {
         dateStyle: 'medium',
         timeStyle: 'short',
       })
@@ -157,20 +158,20 @@ onUnmounted(() => {
   <template v-else-if="note">
     <div class="header">
       <h2>{{ note.title || 'Untitled note' }}</h2>
-      <FancyButton :disabled="sharing" @click="share">Share</FancyButton>
+      <FancyButton :disabled="share.state === 'sharing'" @click="shareNote">Share</FancyButton>
     </div>
-    <p v-if="shareFailed" role="alert">Couldn't make a link, try again.</p>
-    <div v-else-if="shareLink" class="share" role="status">
+    <p v-if="share.state === 'failed'" role="alert">Couldn't make a link, try again.</p>
+    <div v-else-if="share.state === 'shared'" class="share" role="status">
       <!-- Only to copy by hand, when the clipboard can't be used -->
       <input
-        v-if="!shareLink.copied"
-        :value="shareLink.url"
+        v-if="!share.copied"
+        :value="share.url"
         readonly
         aria-label="Link to the note"
         @focus="($event.target as HTMLInputElement).select()"
       />
       <p>
-        {{ shareLink.copied ? 'Link copied. ' : '' }}Anyone with this link can view the note until
+        {{ share.copied ? 'Link copied. ' : '' }}Anyone with this link can view the note until
         {{ shareExpiresAt }}.
       </p>
     </div>
