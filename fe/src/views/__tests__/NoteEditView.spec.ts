@@ -5,6 +5,8 @@ import type { NoteModel, NoteViewModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import NoteEditView from '../NoteEditView.vue'
 import { apiError } from '@/__tests__/apiError'
+import { answerPopup, withPopups } from '@/__tests__/withPopups'
+import { dismissAll } from '@/popup'
 
 vi.mock('@/apiClient', () => ({
   apiClient: {
@@ -26,7 +28,7 @@ const saved: NoteModel = {
 const loaded: NoteViewModel = { ...saved, actions: [], last_modified: '' }
 
 async function open() {
-  const wrapper = mount(NoteEditView, {
+  const wrapper = mount(withPopups(NoteEditView), {
     props: { id: 'n1' },
     global: { directives: { debounce: vueDebounce() }, stubs: ['RouterLink'] },
   })
@@ -44,6 +46,7 @@ enableAutoUnmount(afterEach)
 
 afterEach(() => {
   vi.useRealTimers()
+  dismissAll()
 })
 
 describe('NoteEditView', () => {
@@ -159,6 +162,7 @@ describe('NoteEditView', () => {
       const wrapper = await open()
       await type(wrapper, 'milk, eggs')
       expect(wrapper.get('[role=alert]').text()).toContain('changed somewhere else')
+      expect(wrapper.get('[role=dialog]').text()).toContain('changed somewhere else')
       return wrapper
     }
 
@@ -171,10 +175,7 @@ describe('NoteEditView', () => {
 
     it('loads their text', async () => {
       const wrapper = await conflicted()
-      await wrapper
-        .findAll('button')
-        .find((b) => b.text() === 'Load theirs')!
-        .trigger('click')
+      await answerPopup(wrapper, 'Load theirs')
       expect(wrapper.get('textarea').element.value).toBe('milk, bread')
       expect(wrapper.find('[role=alert]').exists()).toBe(false)
       wrapper.unmount()
@@ -184,15 +185,33 @@ describe('NoteEditView', () => {
     it('saves mine over theirs', async () => {
       vi.mocked(apiClient.notes.editNoteById).mockResolvedValue({ ...saved, version: 6 })
       const wrapper = await conflicted()
-      await wrapper
-        .findAll('button')
-        .find((b) => b.text() === 'Keep mine')!
-        .trigger('click')
+      await answerPopup(wrapper, 'Keep mine')
       await flushPromises()
       expect(apiClient.notes.editNoteById).toHaveBeenLastCalledWith('n1', {
         content: 'milk, eggs',
         base_version: 5,
       })
+      expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    })
+
+    it('asks again after the popup is dismissed', async () => {
+      const wrapper = await conflicted()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      await flushPromises()
+      expect(wrapper.find('[role=dialog]').exists()).toBe(false)
+      expect(wrapper.get('textarea').element.value).toBe('milk, eggs')
+
+      await wrapper.get('[role=alert] button').trigger('click')
+      await answerPopup(wrapper, 'Load theirs')
+      expect(wrapper.get('textarea').element.value).toBe('milk, bread')
+    })
+
+    it('closes the popup when another note opens', async () => {
+      const wrapper = await conflicted()
+      await wrapper.setProps({ id: 'n2' })
+      await flushPromises()
+      expect(apiClient.notes.getNoteById).toHaveBeenLastCalledWith('n2')
+      expect(wrapper.find('[role=dialog]').exists()).toBe(false)
       expect(wrapper.find('[role=alert]').exists()).toBe(false)
     })
   })

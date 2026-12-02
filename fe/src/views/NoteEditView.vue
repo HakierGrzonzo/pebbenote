@@ -5,6 +5,7 @@ import { isApiError } from '@/apiErrors'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import NotFoundView from './NotFoundView.vue'
 import FancyButton from '@/components/FancyButton.vue'
+import { ask } from '@/popup'
 
 const { id } = defineProps<{ id: string }>()
 const note = ref<null | NoteModel>(null)
@@ -20,6 +21,7 @@ const unsaved = computed(() => note.value !== null && noteContent.value !== note
 async function getNote() {
   // Text of the note open before still goes to that note
   await save()
+  closeConflictPopup()
   loadState.value = 'loading'
   conflict.value = null
   saveError.value = null
@@ -57,6 +59,8 @@ async function saveIfChanged() {
   } catch (e) {
     if (isApiError(e, 409)) {
       conflict.value = e.body.current
+      // Not awaited: saves and loading another note don't wait for the answer
+      askAboutConflict()
     } else if (isApiError(e, 404)) {
       saveError.value = 'deleted'
     } else {
@@ -65,6 +69,30 @@ async function saveIfChanged() {
   } finally {
     saving.value = false
   }
+}
+
+let conflictPopup: AbortController | null = null
+
+function closeConflictPopup() {
+  conflictPopup?.abort()
+  conflictPopup = null
+}
+
+async function askAboutConflict() {
+  closeConflictPopup()
+  const popup = new AbortController()
+  conflictPopup = popup
+  const choice = await ask(
+    'This note was changed somewhere else.',
+    [
+      { label: 'Load theirs', value: 'theirs' },
+      { label: 'Keep mine', value: 'mine' },
+    ],
+    { signal: popup.signal },
+  )
+  if (conflictPopup === popup) conflictPopup = null
+  if (choice === 'theirs') loadTheirs()
+  else if (choice === 'mine') keepMine()
 }
 
 function loadTheirs() {
@@ -89,6 +117,7 @@ onMounted(() => window.addEventListener('beforeunload', warnBeforeClosing))
 
 onUnmounted(() => {
   window.removeEventListener('beforeunload', warnBeforeClosing)
+  closeConflictPopup()
   save()
 })
 </script>
@@ -103,9 +132,8 @@ onUnmounted(() => {
   <template v-else-if="note">
     <h2>{{ note.title }}</h2>
     <div v-if="conflict" class="actions" role="alert">
-      This note was changed somewhere else.
-      <FancyButton @click="loadTheirs">Load theirs</FancyButton>
-      <FancyButton @click="keepMine">Keep mine</FancyButton>
+      This note was changed somewhere else, it is not saved.
+      <FancyButton @click="askAboutConflict">Resolve</FancyButton>
     </div>
     <p v-else-if="saveError === 'deleted'" role="alert">
       This note was deleted, your text is not saved.
