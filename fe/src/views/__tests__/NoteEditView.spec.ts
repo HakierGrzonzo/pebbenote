@@ -67,6 +67,7 @@ describe('NoteEditView', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(apiClient.notes.editNoteById).toHaveBeenCalledExactlyOnceWith('n1', {
       content: 'milk, eggs',
+      base_version: 1,
     })
     expect(wrapper.text()).toContain('Saving...')
 
@@ -82,6 +83,7 @@ describe('NoteEditView', () => {
     wrapper.unmount()
     expect(apiClient.notes.editNoteById).toHaveBeenCalledExactlyOnceWith('n1', {
       content: 'milk, eggs',
+      base_version: 1,
     })
   })
 
@@ -120,5 +122,97 @@ describe('NoteEditView', () => {
     await flushPromises()
     expect(apiClient.notes.getNoteById).toHaveBeenLastCalledWith('n2')
     expect(wrapper.get('h2').text()).toBe('Todo')
+  })
+
+  async function type(wrapper: Awaited<ReturnType<typeof open>>, text: string) {
+    const textarea = wrapper.get('textarea')
+    await textarea.setValue(text)
+    await textarea.trigger('keyup')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+  }
+
+  it('bases each save on the version the last one made', async () => {
+    vi.mocked(apiClient.notes.editNoteById)
+      .mockResolvedValueOnce({ ...saved, content: 'a', version: 2 })
+      .mockResolvedValueOnce({ ...saved, content: 'ab', version: 3 })
+    const wrapper = await open()
+    await type(wrapper, 'a')
+    await type(wrapper, 'ab')
+    expect(apiClient.notes.editNoteById).toHaveBeenLastCalledWith('n1', {
+      content: 'ab',
+      base_version: 2,
+    })
+  })
+
+  describe('when the note changed somewhere else', () => {
+    const theirs: NoteModel = { ...saved, content: 'milk, bread', version: 5 }
+
+    async function conflicted() {
+      vi.mocked(apiClient.notes.editNoteById).mockRejectedValueOnce(
+        apiError(409, { detail: 'changed', current: theirs }),
+      )
+      const wrapper = await open()
+      await type(wrapper, 'milk, eggs')
+      expect(wrapper.get('[role=alert]').text()).toContain('changed somewhere else')
+      return wrapper
+    }
+
+    it('stops saving until asked', async () => {
+      const wrapper = await conflicted()
+      await type(wrapper, 'milk, eggs, ham')
+      wrapper.unmount()
+      expect(apiClient.notes.editNoteById).toHaveBeenCalledOnce()
+    })
+
+    it('loads their text', async () => {
+      const wrapper = await conflicted()
+      await wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'Load theirs')!
+        .trigger('click')
+      expect(wrapper.get('textarea').element.value).toBe('milk, bread')
+      expect(wrapper.find('[role=alert]').exists()).toBe(false)
+      wrapper.unmount()
+      expect(apiClient.notes.editNoteById).toHaveBeenCalledOnce()
+    })
+
+    it('saves mine over theirs', async () => {
+      vi.mocked(apiClient.notes.editNoteById).mockResolvedValue({ ...saved, version: 6 })
+      const wrapper = await conflicted()
+      await wrapper
+        .findAll('button')
+        .find((b) => b.text() === 'Keep mine')!
+        .trigger('click')
+      await flushPromises()
+      expect(apiClient.notes.editNoteById).toHaveBeenLastCalledWith('n1', {
+        content: 'milk, eggs',
+        base_version: 5,
+      })
+      expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    })
+  })
+
+  it('says when the note was deleted', async () => {
+    vi.mocked(apiClient.notes.editNoteById).mockRejectedValue(apiError(404))
+    const wrapper = await open()
+    await type(wrapper, 'milk, eggs')
+    expect(wrapper.get('[role=alert]').text()).toContain('This note was deleted')
+    expect(wrapper.get('textarea').attributes('readonly')).toBeDefined()
+  })
+
+  it('tries again after a failed save', async () => {
+    vi.mocked(apiClient.notes.editNoteById)
+      .mockRejectedValueOnce(apiError(500))
+      .mockResolvedValueOnce({ ...saved, content: 'milk, eggs', version: 2 })
+    const wrapper = await open()
+    await type(wrapper, 'milk, egg')
+    expect(wrapper.get('[role=alert]').text()).toContain("Couldn't save")
+    await type(wrapper, 'milk, eggs')
+    expect(apiClient.notes.editNoteById).toHaveBeenLastCalledWith('n1', {
+      content: 'milk, eggs',
+      base_version: 1,
+    })
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
   })
 })
