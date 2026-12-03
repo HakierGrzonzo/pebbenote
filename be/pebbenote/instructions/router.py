@@ -12,7 +12,6 @@ from pebbenote.instructions.schemas import (
     InstructionsModel,
 )
 from pebbenote.notes.repository import NoteRepository
-from pebbenote.notes.schemas import NoteAccess
 
 instruction_router = APIRouter(prefix="/instruction", tags=["Instructions"])
 
@@ -52,11 +51,7 @@ async def replace_instructions(
 
     # Not the notes shared with the user, they are others' to change. The
     # user's dictation into them still follows these.
-    notes = [
-        note
-        for note in await note_repository.list_notes()
-        if note.access == NoteAccess.owner
-    ]
+    notes = await note_repository.list_notes(owned=True)
     # The worker uses its own connection, so the instructions must be visible
     await session.commit()
 

@@ -86,8 +86,11 @@ class NoteRepository:
             access=NoteAccess(access),
         )
 
-    async def list_notes(self) -> list[NoteModel]:
-        """The user's notes, oldest first: by when their first revision was made"""
+    async def list_notes(self, owned: bool = False) -> list[NoteModel]:
+        """
+        The user's notes, oldest first: by when their first revision was made.
+        With owned, only their own, not the ones shared with them.
+        """
         created = (
             Select(
                 NoteRevision.note_id.label("note_id"),
@@ -101,6 +104,8 @@ class NoteRepository:
             .join(created, created.c.note_id == Note.note_id)
             .order_by(created.c.created_at, Note.note_id)
         )
+        if owned:
+            query = query.where(Note.owner == current_user_sql())
 
         results = await self.session.execute(query)
 
