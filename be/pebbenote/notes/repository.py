@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import Enum, Select, desc, func, update
+from sqlalchemy import Select, desc, func, update
 from sqlalchemy.dialects.postgresql import insert
 
 from pebbenote.db import DbSession
@@ -16,7 +16,6 @@ from ..tables import (
 )
 from .exceptions import NoteConflict, NoteDoesNotExist
 from .schemas import (
-    NoteAccess,
     NoteEditModel,
     NoteModel,
     NoteRevisionModel,
@@ -39,15 +38,6 @@ DEFAULT_NOTE_TEXT = "\n".join(
 )
 
 
-# note_access() returns text, this reads it as a NoteAccess
-NOTE_ACCESS_TYPE = Enum(
-    NoteAccess,
-    native_enum=False,
-    create_constraint=False,
-    values_callable=lambda e: [m.value for m in e],
-)
-
-
 def fallback_title(content: str) -> str:
     """The title of a note before the LLM has made one: its first line"""
     first_line = content.split("\n", 1)[0].strip()
@@ -58,11 +48,11 @@ class NoteRepository:
     def __init__(self, session: DbSession) -> None:
         self.session = session
 
-    def _select_notes(self) -> Select[tuple[Note, NoteRevision, int, NoteAccess]]:
+    def _select_notes(self) -> Select[tuple[Note, NoteRevision, int]]:
         """
         The notes the user may see, their own and the ones shared with them,
         with their latest revision, which holds the content, their version:
-        the number of that revision, and what the user may do with them
+        the number of that revision. The note says what the user may do with it.
         """
         latest = latest_revisions(
             NoteRevision.note_id, NoteRevision.note_revision_id, NoteRevision.created_at
@@ -72,7 +62,6 @@ class NoteRepository:
                 Note,
                 NoteRevision,
                 latest.c.version,
-                func.note_access(Note.note_id, type_=NOTE_ACCESS_TYPE),
             )
             .join(latest, latest.c.parent_id == Note.note_id)
             .join(NoteRevision, NoteRevision.note_revision_id == latest.c.revision_id)
@@ -82,9 +71,7 @@ class NoteRepository:
         )
 
     @classmethod
-    def map_note(
-        cls, note: Note, revision: NoteRevision, version: int, access: NoteAccess
-    ) -> NoteModel:
+    def map_note(cls, note: Note, revision: NoteRevision, version: int) -> NoteModel:
         return NoteModel(
             note_id=note.note_id,
             content=revision.note_text,
@@ -92,7 +79,7 @@ class NoteRepository:
             is_default=note.is_default,
             updated_at=revision.created_at,
             version=version,
-            access=access,
+            access=note.access,
         )
 
     async def list_notes(self, owned: bool = False) -> list[NoteModel]:
@@ -157,7 +144,7 @@ class NoteRepository:
 
     async def _raw_get_note_by_id(
         self, note_id: NoteId, owned: bool = False
-    ) -> tuple[Note, NoteRevision, int, NoteAccess]:
+    ) -> tuple[Note, NoteRevision, int]:
         """
         A note the user may see. With owned, only one of their own: others
         shared with them are not theirs to delete, share or make default.
@@ -181,8 +168,8 @@ class NoteRepository:
         if row is None:
             raise NoteDoesNotExist(note_id)
 
-        note, revision, version, access = row
-        return note, revision, version, access
+        note, revision, version = row
+        return note, revision, version
 
     async def get_note_by_id(self, note_id: NoteId) -> NoteModel:
         return self.map_note(*await self._raw_get_note_by_id(note_id))
@@ -246,9 +233,7 @@ class NoteRepository:
         return await self.get_note_by_id(note.note_id)
 
     async def set_default_note(self, note_id: UUID) -> NoteModel:
-        note, revision, version, access = await self._raw_get_note_by_id(
-            note_id, owned=True
-        )
+        note, revision, version = await self._raw_get_note_by_id(note_id, owned=True)
 
         if not note.is_default:
             # Clear the old default first: the partial unique index allows
@@ -261,7 +246,7 @@ class NoteRepository:
             note.is_default = True
             await self.session.flush()
 
-        return self.map_note(note, revision, version, access)
+        return self.map_note(note, revision, version)
 
     async def delete_note(self, note_id: UUID) -> None:
         """
@@ -286,7 +271,7 @@ class NoteRepository:
         await self.session.flush()
 
         if was_default:
-            remaining = [n for n in await self.list_notes() if n.access == "owner"]
+            remaining = await self.list_notes(owned=True)
             if remaining:
                 await self.set_default_note(remaining[0].note_id)
 

@@ -1,21 +1,10 @@
 from datetime import datetime
-from enum import StrEnum
 from uuid import UUID
 
 from pydantic import BaseModel
 
 from pebbenote.actions.schemas import ActionModel
-
-
-class NoteAccess(StrEnum):
-    """What the user may do with a note"""
-
-    # Everything, including sharing and deleting it
-    owner = "owner"
-    # Joined through a write link: edit it and dictate into it
-    write = "write"
-    # Only through a read link, never in anyone's list of notes
-    read = "read"
+from pebbenote.tables import NoteAccess
 
 
 class NoteModel(BaseModel):

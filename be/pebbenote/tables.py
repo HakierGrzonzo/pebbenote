@@ -14,7 +14,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from .db import Base
 
@@ -61,6 +61,17 @@ class ShareAccess(StrEnum):
     write = "write"
 
 
+class NoteAccess(StrEnum):
+    """What the user may do with a note"""
+
+    # Everything, including sharing and deleting it
+    owner = "owner"
+    # Joined through a write link: edit it and dictate into it
+    write = "write"
+    # Only through a read link, never in anyone's list of notes
+    read = "read"
+
+
 class Note(Base):
     __tablename__ = "note"
     note_id = mapped_column(
@@ -83,6 +94,24 @@ class Note(Base):
     # Set when the user deletes the note, which then is gone for every query.
     # Its revisions and actions are kept.
     deleted_at = mapped_column(TIMESTAMP(timezone=True), nullable=True)
+
+    # What the user in pebbenote.user, or the link token, may do with the
+    # note, see the note_access() function. None when nothing.
+    access: Mapped[NoteAccess | None] = column_property(
+        func.note_access(
+            note_id,
+            # It returns text
+            type_=Enum(
+                NoteAccess,
+                native_enum=False,
+                create_constraint=False,
+                values_callable=lambda e: [m.value for m in e],
+            ),
+        ),
+        # Editing the note doesn't change it, and an async session can't
+        # load it again on access
+        expire_on_flush=False,
+    )
 
     __table_args__ = (
         # At most one default note per owner
