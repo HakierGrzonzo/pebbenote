@@ -15,7 +15,6 @@ const keys = require("message_keys") as Record<string, number>;
 import { applyNoteChanges } from "./noteChanges";
 import { NoteSync } from "./noteSync";
 import { PermissionWatcher, blockedPermissions } from "./permissions";
-import { addShareUrls } from "./shareLinks";
 import { DEFAULT_BASE, getBaseUrl, getStoredUrl, setBaseUrl } from "./config";
 import { handleConfigMessage, type ConfigReply } from "./configMessages";
 import { ISSUER } from "./env";
@@ -143,14 +142,10 @@ configPebble.addEventListener("configmessage", async (e) => {
         return isAuthError(error);
       },
       beginSignIn,
-      listNotes: async () => {
-        const client = makeClient();
-        return addShareUrls(
-          await client.notes.listNotes(),
-          client.sharing,
-          getBaseUrl(),
-        );
-      },
+      listNotes: async () =>
+        (await makeClient().notes.listNotes()).map(
+          ({ note_id, title, is_default }) => ({ note_id, title, is_default }),
+        ),
       applyChanges: (result) => applyNoteChanges(makeClient().notes, result),
       blocked: missingPermissions,
       refresh: () => sync.refresh(),
