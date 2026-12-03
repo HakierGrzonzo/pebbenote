@@ -12,14 +12,11 @@ from pebbenote.auth import get_jwk_client
 from pebbenote.config import settings
 from pebbenote.test_auth import FakeJwkClient, make_key
 
-from . import router
+from . import service, stream
 from .hub import EventHub
-from .router import (
-    CLOSE_INVALID_LINK,
-    CLOSE_UNAUTHORIZED,
-    events_router,
-    get_link_check,
-)
+from .repository import NoteAudience
+from .router import CLOSE_INVALID_LINK, CLOSE_UNAUTHORIZED, events_router
+from .service import get_link_check
 
 LIVE_LINK = "live-link"
 
@@ -56,7 +53,8 @@ class NoteEventsTestCase(TestCase):
     def dispatch(self, note_id: str, users=(), tokens=()) -> None:
         # The hub lives on the event loop of the app
         assert self.client.portal is not None
-        self.client.portal.call(self.hub.dispatch, note_id, set(users), set(tokens))
+        audience = NoteAudience(users=set(users), share_tokens=set(tokens))
+        self.client.portal.call(self.hub.dispatch, note_id, audience)
 
     def assert_closed_with(self, code: int, *messages) -> None:
         with self.client.websocket_connect("/api/events") as ws:
@@ -129,7 +127,7 @@ class NoteEventsTestCase(TestCase):
         )
 
     def test_closes_without_auth(self):
-        with patch.object(router, "AUTH_TIMEOUT_SECONDS", 0.05):
+        with patch.object(stream, "AUTH_TIMEOUT_SECONDS", 0.05):
             self.assert_closed_with(CLOSE_UNAUTHORIZED)
 
     def test_closes_when_token_expires(self):
@@ -137,7 +135,7 @@ class NoteEventsTestCase(TestCase):
         token = self.token(exp=int(time.time()) + 60)
         clock = SimpleNamespace(time=lambda: time.time() + 59.8)
         with (
-            patch.object(router, "time", clock),
+            patch.object(service, "time", clock),
             self.client.websocket_connect("/api/events") as ws,
         ):
             ws.send_json({"type": "auth", "token": token})

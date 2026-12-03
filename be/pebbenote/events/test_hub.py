@@ -3,7 +3,11 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 from uuid import uuid4
 
+from pebbenote.db import owner_engine
+
 from .hub import EventHub, Subscriber, connect_as_owner
+from .repository import NoteAudience, get_audience
+from .schemas import NoteChangedEvent, ResyncEvent
 
 OWNER = "hub-test-owner"
 MEMBER = "hub-test-member"
@@ -18,10 +22,7 @@ class SubscriberTestCase(IsolatedAsyncioTestCase):
         subscriber.note_changed("b")
         self.assertEqual(
             await subscriber.next(),
-            [
-                {"type": "note_changed", "note_id": "a"},
-                {"type": "note_changed", "note_id": "b"},
-            ],
+            [NoteChangedEvent(note_id="a"), NoteChangedEvent(note_id="b")],
         )
 
     async def test_resync_replaces_changes(self):
@@ -29,7 +30,7 @@ class SubscriberTestCase(IsolatedAsyncioTestCase):
         subscriber.note_changed("a")
         subscriber.resync()
         subscriber.note_changed("b")
-        self.assertEqual(await subscriber.next(), [{"type": "resync"}])
+        self.assertEqual(await subscriber.next(), [ResyncEvent()])
 
     async def test_waits_for_a_change(self):
         subscriber = Subscriber()
@@ -37,7 +38,7 @@ class SubscriberTestCase(IsolatedAsyncioTestCase):
         await asyncio.sleep(0)
         self.assertFalse(waiting.done())
         subscriber.note_changed("a")
-        self.assertEqual(await waiting, [{"type": "note_changed", "note_id": "a"}])
+        self.assertEqual(await waiting, [NoteChangedEvent(note_id="a")])
 
 
 class EventHubTestCase(IsolatedAsyncioTestCase):
@@ -48,6 +49,8 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
     """
 
     async def asyncSetUp(self) -> None:
+        # Its pooled connection belongs to the event loop of one test
+        self.addAsyncCleanup(owner_engine.dispose)
         self.db = await connect_as_owner()
         self.note_id = uuid4()
         self.other_note_id = uuid4()
@@ -111,7 +114,7 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
         async with asyncio.timeout(2):
             self.assertEqual(
                 await subscriber.next(),
-                [{"type": "note_changed", "note_id": str(note_id)}],
+                [NoteChangedEvent(note_id=str(note_id))],
             )
 
     async def assert_not_told(self, subscriber: Subscriber) -> None:
@@ -121,8 +124,12 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
 
     async def test_audience(self):
         self.assertEqual(
-            await self.hub.audience({str(self.note_id)}),
-            {str(self.note_id): ({OWNER, MEMBER}, {self.live_link})},
+            await get_audience([str(self.note_id)]),
+            {
+                str(self.note_id): NoteAudience(
+                    users={OWNER, MEMBER}, share_tokens={self.live_link}
+                )
+            },
         )
 
     async def test_owner_member_and_link_are_told(self):
@@ -163,7 +170,20 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
             async with asyncio.timeout(5):
                 await self.hub.listening.wait()
         async with asyncio.timeout(2):
-            self.assertEqual(await owner.next(), [{"type": "resync"}])
+            self.assertEqual(await owner.next(), [ResyncEvent()])
+
+
+class FailingLookupTestCase(IsolatedAsyncioTestCase):
+    async def test_everyone_resyncs_when_the_lookup_fails(self):
+        async def failing_lookup(note_ids):
+            raise OSError("database is gone")
+
+        hub = EventHub(audience=failing_lookup)
+        subscriber = Subscriber()
+        with hub.subscribe(subscriber, user=OWNER, share_token=None):
+            hub._on_notify(None, 0, "note_changed", str(uuid4()))
+            async with asyncio.timeout(2):
+                self.assertEqual(await subscriber.next(), [ResyncEvent()])
 
 
 def patch_sleep():

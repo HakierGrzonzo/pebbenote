@@ -6,14 +6,17 @@ who may see each changed note and wakes their sockets.
 """
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from logging import getLogger
-from typing import Any
 
 import asyncpg
+from sqlalchemy.exc import SQLAlchemyError
 
 from pebbenote.config import settings
+
+from .repository import NoteAudience, get_audience
+from .schemas import Event, NoteChangedEvent, ResyncEvent
 
 logger = getLogger(__name__)
 
@@ -23,22 +26,7 @@ CHANNEL = "note_changed"
 DEBOUNCE_SECONDS = 0.1
 RECONNECT_MAX_SECONDS = 30.0
 
-Message = dict[str, Any]
-# Per note id: the users and the link tokens that may see it
-Audience = dict[str, tuple[set[str], set[str]]]
-
-# Who may see the notes: the owner, live members and the tokens of live links.
-# The listener connects as the table owner, row level security doesn't apply.
-AUDIENCE = """
-SELECT note_id, owner AS key, false AS is_token
-FROM note WHERE note_id = ANY($1::uuid[])
-UNION ALL
-SELECT note_id, member, false
-FROM note_member WHERE note_id = ANY($1::uuid[]) AND removed_at IS NULL
-UNION ALL
-SELECT note_id, token, true
-FROM note_share WHERE note_id = ANY($1::uuid[]) AND revoked_at IS NULL
-"""
+AudienceLookup = Callable[[Iterable[str]], Awaitable[dict[str, NoteAudience]]]
 
 
 async def connect_as_owner() -> asyncpg.Connection:
@@ -67,23 +55,23 @@ class Subscriber:
         self._wake.set()
 
     def resync(self) -> None:
-        """Events may have been lost, the client has to refetch everything"""
         self._resync = True
         self._wake.set()
 
-    async def next(self) -> list[Message]:
+    async def next(self) -> list[Event]:
         await self._wake.wait()
         self._wake.clear()
         if self._resync:
             self._resync = False
             self._changed.clear()
-            return [{"type": "resync"}]
+            return [ResyncEvent()]
         changed, self._changed = self._changed, set()
-        return [{"type": "note_changed", "note_id": n} for n in sorted(changed)]
+        return [NoteChangedEvent(note_id=n) for n in sorted(changed)]
 
 
 class EventHub:
-    def __init__(self) -> None:
+    def __init__(self, audience: AudienceLookup = get_audience) -> None:
+        self._audience = audience
         self._users: dict[str, set[Subscriber]] = {}
         self._tokens: dict[str, set[Subscriber]] = {}
         self._pending: set[str] = set()
@@ -111,11 +99,11 @@ class EventHub:
             if not subscribers:
                 del registry[key]
 
-    def dispatch(self, note_id: str, users: set[str], tokens: set[str]) -> None:
-        for user in users:
+    def dispatch(self, note_id: str, audience: NoteAudience) -> None:
+        for user in audience.users:
             for subscriber in self._users.get(user, ()):
                 subscriber.note_changed(note_id)
-        for token in tokens:
+        for token in audience.share_tokens:
             for subscriber in self._tokens.get(token, ()):
                 subscriber.note_changed(note_id)
 
@@ -169,24 +157,14 @@ class EventHub:
         await asyncio.sleep(DEBOUNCE_SECONDS)
         note_ids, self._pending = self._pending, set()
         try:
-            audience = await self.audience(note_ids)
-        except (OSError, asyncpg.PostgresError, asyncpg.InterfaceError):
-            # The listener reconnects and has everyone resync
+            audience = await self._audience(note_ids)
+        except (OSError, SQLAlchemyError):
+            # Nobody knows who missed these changes
             logger.exception("Failed to look up who sees notes %s", note_ids)
-            return
-        for note_id in note_ids:
-            users, tokens = audience.get(note_id, (set(), set()))
-            self.dispatch(note_id, users, tokens)
+            self.resync_all()
+        else:
+            for note_id in note_ids:
+                self.dispatch(note_id, audience.get(note_id, NoteAudience()))
         # Changes that arrived during the lookup
         if self._pending:
             self._flush_task = asyncio.create_task(self._flush())
-
-    async def audience(self, note_ids: set[str]) -> Audience:
-        """The users and link tokens that may see each of the notes"""
-        assert self._connection is not None
-        rows = await self._connection.fetch(AUDIENCE, list(note_ids))
-        audience: Audience = {}
-        for row in rows:
-            users, tokens = audience.setdefault(str(row["note_id"]), (set(), set()))
-            (tokens if row["is_token"] else users).add(row["key"])
-        return audience
