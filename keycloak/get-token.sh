@@ -37,7 +37,7 @@ admin() {
 clients=$(admin "$ADMIN_API/clients" -G --data-urlencode "clientId=$CLIENT_ID")
 if [ "$(jq length <<<"$clients")" -eq 0 ]; then
   # The audience scope makes the backend accept the token. Without the
-  # "basic" scope, the sub claim gets its own mapper.
+  # "basic" scope, the sub claim and the username get their own mappers.
   admin -X POST "$ADMIN_API/clients" -d @- <<EOF
 {
   "clientId": "$CLIENT_ID",
@@ -52,6 +52,17 @@ if [ "$(jq length <<<"$clients")" -eq 0 ]; then
       "protocol": "openid-connect",
       "protocolMapper": "oidc-sub-mapper",
       "config": {"access.token.claim": "true", "introspection.token.claim": "true"}
+    },
+    {
+      "name": "username",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-usermodel-attribute-mapper",
+      "config": {
+        "user.attribute": "username",
+        "claim.name": "preferred_username",
+        "jsonType.label": "String",
+        "access.token.claim": "true"
+      }
     }
   ]
 }

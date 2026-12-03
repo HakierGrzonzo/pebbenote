@@ -61,7 +61,8 @@ resource "keycloak_generic_protocol_mapper" "sub" {
   }
 }
 
-# The web frontend shows who is signed in from the ID token
+# The web frontend shows who is signed in from the ID token. The backend
+# shows the owner of a note who joined it, from the access token.
 resource "keycloak_openid_user_attribute_protocol_mapper" "web_username" {
   realm_id                   = keycloak_realm.pebbenote.id
   client_id                  = keycloak_openid_client.web.id
@@ -70,7 +71,7 @@ resource "keycloak_openid_user_attribute_protocol_mapper" "web_username" {
   claim_name                 = "preferred_username"
   claim_value_type           = "String"
   add_to_id_token            = true
-  add_to_access_token        = false
+  add_to_access_token        = true
   add_to_userinfo            = false
   add_to_token_introspection = false
 }
