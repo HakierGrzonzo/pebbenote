@@ -21,7 +21,6 @@ resource "keycloak_realm" "pebbenote" {
   web_authn_passwordless_policy {
     passwordless_passkeys_enabled = true
     user_verification_requirement = "required"
-    # discoverable_credential replaces it from Keycloak 26.7 on
-    require_resident_key = "Yes"
+    discoverable_credential       = "required"
   }
 }
