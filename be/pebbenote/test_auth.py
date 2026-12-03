@@ -8,7 +8,12 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 
-from .auth import get_current_user, get_jwk_client
+from .auth import (
+    get_current_claims,
+    get_current_user,
+    get_current_username,
+    get_jwk_client,
+)
 from .config import settings
 
 
@@ -45,7 +50,8 @@ class GetCurrentUserTestCase(IsolatedAsyncioTestCase):
             if token
             else None
         )
-        return await get_current_user(credentials, self.jwk_client)  # type: ignore
+        claims = await get_current_claims(credentials, self.jwk_client)  # type: ignore
+        return await get_current_user(claims)
 
     async def assert_rejected(self, token: str | None):
         with self.assertRaises(HTTPException) as ctx:
@@ -54,6 +60,15 @@ class GetCurrentUserTestCase(IsolatedAsyncioTestCase):
 
     async def test_valid_token_returns_subject(self):
         self.assertEqual(await self.authenticate(self.token()), "user-a")
+
+    async def test_username_is_the_preferred_username(self):
+        claims = await get_current_claims(
+            HTTPAuthorizationCredentials(
+                scheme="Bearer", credentials=self.token(preferred_username="alice")
+            ),
+            self.jwk_client,  # type: ignore
+        )
+        self.assertEqual(await get_current_username(claims), "alice")
 
     async def test_missing_token(self):
         await self.assert_rejected(None)

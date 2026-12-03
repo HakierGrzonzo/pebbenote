@@ -18,8 +18,6 @@ from pebbenote.notes.schemas import (
 )
 from pebbenote.notes.types import NoteId
 from pebbenote.notes.view import NoteView
-from pebbenote.sharing.links import create_share_link
-from pebbenote.sharing.schemas import ShareLinkModel
 
 note_router = APIRouter(prefix="/note", tags=["Notes"])
 
@@ -117,20 +115,6 @@ async def set_default_note(
     note_id: UUID,
 ) -> NoteModel:
     return await repository.set_default_note(note_id)
-
-
-@note_router.post("/{note_id}/share")
-async def share_note(
-    repository: Annotated[NoteRepository, Depends()],
-    user: CurrentUser,
-    note_id: NoteId,
-) -> ShareLinkModel:
-    """
-    Makes a link anyone can view the note with, until it expires. A link to
-    "default" stays on the note that is the default now.
-    """
-    note = await repository.get_note_by_id(note_id)
-    return create_share_link(user, note.note_id)
 
 
 @note_router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)

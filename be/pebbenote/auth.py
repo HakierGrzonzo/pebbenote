@@ -1,6 +1,6 @@
 from functools import lru_cache
 from logging import getLogger
-from typing import Annotated
+from typing import Annotated, Any
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -31,17 +31,17 @@ def get_jwk_client() -> PyJWKClient:
     )
 
 
-async def get_current_user(
+async def get_current_claims(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     jwk_client: Annotated[PyJWKClient, Depends(get_jwk_client)],
-) -> str:
-    """Validate the Keycloak access token and return its subject."""
+) -> dict[str, Any]:
+    """Validate the Keycloak access token and return its claims."""
     if credentials is None:
         raise _unauthorized()
 
     try:
         signing_key = jwk_client.get_signing_key_from_jwt(credentials.credentials)
-        claims = jwt.decode(
+        return jwt.decode(
             credentials.credentials,
             signing_key.key,
             algorithms=["RS256"],
@@ -53,7 +53,21 @@ async def get_current_user(
         logger.exception("Failed to verify token")
         raise _unauthorized()
 
+
+Claims = Annotated[dict[str, Any], Depends(get_current_claims)]
+
+
+async def get_current_user(claims: Claims) -> str:
+    """The subject of the access token"""
     return claims["sub"]
 
 
 CurrentUser = Annotated[str, Depends(get_current_user)]
+
+
+async def get_current_username(claims: Claims) -> str | None:
+    """The name the user signs in with, to show others"""
+    return claims.get("preferred_username")
+
+
+CurrentUsername = Annotated[str | None, Depends(get_current_username)]
