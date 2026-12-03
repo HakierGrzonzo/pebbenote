@@ -85,16 +85,13 @@ async def version_conflict_handler(request: Request, exc: VersionConflict):
 
 app.add_exception_handler(InvalidShareLink, invalid_share_link_handler)
 
-# Also without /api for the watchapps and CLIs released before the move, out of
-# the schema so generated clients only know /api
-for prefix, include_in_schema in [("/api", True), ("", False)]:
-    for router in [note_router, note_share_router, action_router, instruction_router]:
-        app.include_router(
-            router,
-            prefix=prefix,
-            dependencies=[Depends(get_current_user)],
-            include_in_schema=include_in_schema,
-        )
+for router in [note_router, note_share_router, action_router, instruction_router]:
+    app.include_router(
+        router,
+        prefix="/api",
+        dependencies=[Depends(get_current_user)],
+    )
+
 # The token in the URL is what gives access, joining needs a login too
 app.include_router(shared_api_router, prefix="/api")
 if settings.FRONTEND_URL and not settings.STATIC_DIR:
