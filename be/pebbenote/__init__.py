@@ -16,6 +16,7 @@ from .notes.router import note_router
 from .sharing.exceptions import InvalidShareLink
 from .sharing.router import (
     invalid_share_link_handler,
+    note_share_router,
     shared_api_router,
     shared_redirect_router,
 )
@@ -87,14 +88,14 @@ app.add_exception_handler(InvalidShareLink, invalid_share_link_handler)
 # Also without /api for the watchapps and CLIs released before the move, out of
 # the schema so generated clients only know /api
 for prefix, include_in_schema in [("/api", True), ("", False)]:
-    for router in [note_router, action_router, instruction_router]:
+    for router in [note_router, note_share_router, action_router, instruction_router]:
         app.include_router(
             router,
             prefix=prefix,
             dependencies=[Depends(get_current_user)],
             include_in_schema=include_in_schema,
         )
-# No login, the signed link in the URL is what gives access
+# The token in the URL is what gives access, joining needs a login too
 app.include_router(shared_api_router, prefix="/api")
 if settings.FRONTEND_URL and not settings.STATIC_DIR:
     app.include_router(shared_redirect_router)

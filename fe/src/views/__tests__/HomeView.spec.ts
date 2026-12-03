@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import type { NoteModel } from '@/api'
+import { NoteAccess, type NoteModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import HomeView from '../HomeView.vue'
 import { apiError } from '@/__tests__/apiError'
@@ -19,8 +19,13 @@ vi.mock('@/apiClient', () => ({
   },
 }))
 
-function note(note_id: string, title: string, is_default = false): NoteModel {
-  return { note_id, title, is_default, content: '', updated_at: '', version: 1 }
+function note(
+  note_id: string,
+  title: string,
+  is_default = false,
+  access = NoteAccess.OWNER,
+): NoteModel {
+  return { note_id, title, is_default, content: '', updated_at: '', version: 1, access }
 }
 
 const groceries = note('n1', 'Groceries', true)
@@ -54,6 +59,19 @@ beforeEach(() => {
 afterEach(dismissAll)
 
 describe('HomeView', () => {
+  it('marks notes shared with the user, only the owner deletes them', async () => {
+    const shared = note('n3', 'Trip', false, NoteAccess.WRITE)
+    vi.mocked(apiClient.notes.listNotes).mockResolvedValue([groceries, shared])
+    const { wrapper } = await open()
+    await flushPromises()
+
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows[0]!.text()).not.toContain('shared with you')
+    expect(rows[1]!.text()).toContain('(shared with you)')
+    expect(rows[1]!.findAll('button').map((b) => b.text())).toEqual([])
+    expect(rows[1]!.get('a').attributes('href')).toBe('/notes/n3')
+  })
+
   it('lists the notes', async () => {
     vi.mocked(apiClient.notes.listNotes).mockResolvedValue([groceries, todo])
     const { wrapper } = await open()

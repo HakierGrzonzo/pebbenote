@@ -11,8 +11,6 @@ const NOTE: ConfigNote = {
   note_id: "n1",
   title: "Groceries",
   is_default: true,
-  share_url: null,
-  share_expires_at: null,
 };
 
 const RESULT: ConfigResult = {

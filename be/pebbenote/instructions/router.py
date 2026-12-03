@@ -42,14 +42,16 @@ async def replace_instructions(
 ) -> InstructionsModel:
     """
     Replaces the standing instructions. Unless `apply` is false, the new ones
-    are then applied in the background to every note of the user.
+    are then applied in the background to every note the user owns.
     """
     instructions = await repository.replace_instructions(payload)
     if instructions.version == payload.base_version:
         # Nothing has changed
         return instructions
 
-    notes = await note_repository.list_notes()
+    # Not the notes shared with the user, they are others' to change. The
+    # user's dictation into them still follows these.
+    notes = await note_repository.list_notes(owned=True)
     # The worker uses its own connection, so the instructions must be visible
     await session.commit()
 

@@ -1,24 +1,23 @@
 from http import HTTPStatus
-from typing import Any, Literal
+from typing import Any, cast
 from urllib.parse import quote
-from uuid import UUID
 
 import httpx
 
 from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.http_validation_error import HTTPValidationError
-from ...models.share_link_model import ShareLinkModel
+from ...models.shared_note_model import SharedNoteModel
 from ...types import Response
 
 
 def _get_kwargs(
-    note_id: Literal["default"] | UUID,
+    token: str,
 ) -> dict[str, Any]:
     _kwargs: dict[str, Any] = {
-        "method": "post",
-        "url": "/api/note/{note_id}/share".format(
-            note_id=quote(str(note_id), safe=""),
+        "method": "get",
+        "url": "/api/shared/{token}".format(
+            token=quote(str(token), safe=""),
         ),
     }
 
@@ -27,11 +26,15 @@ def _get_kwargs(
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> HTTPValidationError | ShareLinkModel | None:
+) -> Any | HTTPValidationError | SharedNoteModel | None:
     if response.status_code == 200:
-        response_200 = ShareLinkModel.from_dict(response.json())
+        response_200 = SharedNoteModel.from_dict(response.json())
 
         return response_200
+
+    if response.status_code == 404:
+        response_404 = cast(Any, None)
+        return response_404
 
     if response.status_code == 422:
         response_422 = HTTPValidationError.from_dict(response.json())
@@ -46,7 +49,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> Response[HTTPValidationError | ShareLinkModel]:
+) -> Response[Any | HTTPValidationError | SharedNoteModel]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -56,28 +59,27 @@ def _build_response(
 
 
 def sync_detailed(
-    note_id: Literal["default"] | UUID,
+    token: str,
     *,
-    client: AuthenticatedClient,
-) -> Response[HTTPValidationError | ShareLinkModel]:
-    """Share Note
+    client: AuthenticatedClient | Client,
+) -> Response[Any | HTTPValidationError | SharedNoteModel]:
+    """Get Shared Note
 
-     Makes a link anyone can view the note with, until it expires. A link to
-    "default" stays on the note that is the default now.
+     The note a share link points to, as it is now
 
     Args:
-        note_id (Literal['default'] | UUID):
+        token (str):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[HTTPValidationError | ShareLinkModel]
+        Response[Any | HTTPValidationError | SharedNoteModel]
     """
 
     kwargs = _get_kwargs(
-        note_id=note_id,
+        token=token,
     )
 
     response = client.get_httpx_client().request(
@@ -88,55 +90,53 @@ def sync_detailed(
 
 
 def sync(
-    note_id: Literal["default"] | UUID,
+    token: str,
     *,
-    client: AuthenticatedClient,
-) -> HTTPValidationError | ShareLinkModel | None:
-    """Share Note
+    client: AuthenticatedClient | Client,
+) -> Any | HTTPValidationError | SharedNoteModel | None:
+    """Get Shared Note
 
-     Makes a link anyone can view the note with, until it expires. A link to
-    "default" stays on the note that is the default now.
+     The note a share link points to, as it is now
 
     Args:
-        note_id (Literal['default'] | UUID):
+        token (str):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        HTTPValidationError | ShareLinkModel
+        Any | HTTPValidationError | SharedNoteModel
     """
 
     return sync_detailed(
-        note_id=note_id,
+        token=token,
         client=client,
     ).parsed
 
 
 async def asyncio_detailed(
-    note_id: Literal["default"] | UUID,
+    token: str,
     *,
-    client: AuthenticatedClient,
-) -> Response[HTTPValidationError | ShareLinkModel]:
-    """Share Note
+    client: AuthenticatedClient | Client,
+) -> Response[Any | HTTPValidationError | SharedNoteModel]:
+    """Get Shared Note
 
-     Makes a link anyone can view the note with, until it expires. A link to
-    "default" stays on the note that is the default now.
+     The note a share link points to, as it is now
 
     Args:
-        note_id (Literal['default'] | UUID):
+        token (str):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[HTTPValidationError | ShareLinkModel]
+        Response[Any | HTTPValidationError | SharedNoteModel]
     """
 
     kwargs = _get_kwargs(
-        note_id=note_id,
+        token=token,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -145,29 +145,28 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    note_id: Literal["default"] | UUID,
+    token: str,
     *,
-    client: AuthenticatedClient,
-) -> HTTPValidationError | ShareLinkModel | None:
-    """Share Note
+    client: AuthenticatedClient | Client,
+) -> Any | HTTPValidationError | SharedNoteModel | None:
+    """Get Shared Note
 
-     Makes a link anyone can view the note with, until it expires. A link to
-    "default" stays on the note that is the default now.
+     The note a share link points to, as it is now
 
     Args:
-        note_id (Literal['default'] | UUID):
+        token (str):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        HTTPValidationError | ShareLinkModel
+        Any | HTTPValidationError | SharedNoteModel
     """
 
     return (
         await asyncio_detailed(
-            note_id=note_id,
+            token=token,
             client=client,
         )
     ).parsed

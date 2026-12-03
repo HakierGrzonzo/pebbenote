@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SharedNoteModel } from '@/api'
+import { ShareAccess, type SharedNoteModel } from '@/api'
 import { publicApiClient } from '@/apiClient'
 import { isApiError } from '@/apiErrors'
 import FancyButton from '@/components/FancyButton.vue'
@@ -21,7 +21,7 @@ async function getNote() {
   try {
     note.value = await publicApiClient.sharing.getSharedNote(token)
   } catch (e) {
-    // The same whatever is wrong with the link: forged, expired or note gone
+    // The same whatever is wrong with the link: made up, turned off or note gone
     loadState.value = isApiError(e, 404, 422) ? 'unavailable' : 'error'
     return
   }
@@ -41,7 +41,7 @@ onUnmounted(() => {
     <p v-if="loadState === 'loading'">Loading...</p>
     <template v-else-if="loadState === 'unavailable'">
       <h1>Note unavailable</h1>
-      <p>This link has expired or the note is no longer available.</p>
+      <p>This link was turned off or the note is no longer available.</p>
     </template>
     <p v-else-if="loadState === 'error'" class="actions" role="alert">
       Couldn't load the note
@@ -49,6 +49,11 @@ onUnmounted(() => {
     </p>
     <template v-else-if="note">
       <h1>{{ note.title }}</h1>
+      <p v-if="note.access === ShareAccess.WRITE" class="join">
+        You were invited to edit this note.
+        <!-- Signing in, or creating an account, comes first -->
+        <FancyButton :to="`/shared/${token}/join`">Sign in to edit</FancyButton>
+      </p>
       <div class="content">{{ note.content }}</div>
       <footer>Last updated {{ updatedAt }} UTC</footer>
     </template>
@@ -67,6 +72,13 @@ h1 {
   margin: 0 0 16px;
   font-size: 24px;
   line-height: 1.25;
+}
+
+.join {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 16px;
 }
 
 .content {

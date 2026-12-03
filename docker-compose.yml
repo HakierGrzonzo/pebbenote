@@ -86,8 +86,6 @@ services:
       CHAT_TEMPERATURE: ${CHAT_TEMPERATURE:-0}
       OIDC_ISSUER: "http://localhost:8080/realms/pebbenote"
       OIDC_AUDIENCE: "pebbenote-be"
-      # Local only, fixed so links keep working when the backend reloads
-      SHARE_LINK_SECRET: "local-only-share-link-secret-0123456789"
       # Share links on the backend's URL open in the Vite dev server
       FRONTEND_URL: "http://localhost:5173"
       REDIS_URL: "redis://localhost:6379"

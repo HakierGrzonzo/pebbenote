@@ -8,6 +8,8 @@ from uuid import UUID
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.note_access import NoteAccess
+
 if TYPE_CHECKING:
     from ..models.action_model import ActionModel
 
@@ -25,6 +27,7 @@ class NoteViewModel:
         is_default (bool):
         updated_at (datetime.datetime):
         version (int):
+        access (NoteAccess): What the user may do with a note
         actions (list[ActionModel]):
         last_modified (str):
     """
@@ -35,6 +38,7 @@ class NoteViewModel:
     is_default: bool
     updated_at: datetime.datetime
     version: int
+    access: NoteAccess
     actions: list[ActionModel]
     last_modified: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -51,6 +55,8 @@ class NoteViewModel:
         updated_at = self.updated_at.isoformat()
 
         version = self.version
+
+        access = self.access.value
 
         actions = []
         for actions_item_data in self.actions:
@@ -69,6 +75,7 @@ class NoteViewModel:
                 "is_default": is_default,
                 "updated_at": updated_at,
                 "version": version,
+                "access": access,
                 "actions": actions,
                 "last_modified": last_modified,
             }
@@ -93,6 +100,8 @@ class NoteViewModel:
 
         version = d.pop("version")
 
+        access = NoteAccess(d.pop("access"))
+
         actions = []
         _actions = d.pop("actions")
         for actions_item_data in _actions:
@@ -109,6 +118,7 @@ class NoteViewModel:
             is_default=is_default,
             updated_at=updated_at,
             version=version,
+            access=access,
             actions=actions,
             last_modified=last_modified,
         )

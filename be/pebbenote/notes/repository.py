@@ -6,9 +6,21 @@ from sqlalchemy.dialects.postgresql import insert
 from pebbenote.db import DbSession
 from pebbenote.versioning import claim_version, latest_revisions
 
-from ..tables import ActionStatus, Note, NoteAction, NoteRevision, utc_now
+from ..tables import (
+    ActionStatus,
+    Note,
+    NoteAction,
+    NoteRevision,
+    current_user_sql,
+    utc_now,
+)
 from .exceptions import NoteConflict, NoteDoesNotExist
-from .schemas import NoteEditModel, NoteModel, NoteRevisionModel, NoteUpdateModel
+from .schemas import (
+    NoteEditModel,
+    NoteModel,
+    NoteRevisionModel,
+    NoteUpdateModel,
+)
 from .types import NoteId
 
 # Seeded into a user's first default note. One line per watch item, so each
@@ -38,14 +50,19 @@ class NoteRepository:
 
     def _select_notes(self) -> Select[tuple[Note, NoteRevision, int]]:
         """
-        The user's notes with their latest revision, which holds the content,
-        and their version: the number of that revision
+        The notes the user may see, their own and the ones shared with them,
+        with their latest revision, which holds the content, their version:
+        the number of that revision. The note says what the user may do with it.
         """
         latest = latest_revisions(
             NoteRevision.note_id, NoteRevision.note_revision_id, NoteRevision.created_at
         )
         return (
-            Select(Note, NoteRevision, latest.c.version)
+            Select(
+                Note,
+                NoteRevision,
+                latest.c.version,
+            )
             .join(latest, latest.c.parent_id == Note.note_id)
             .join(NoteRevision, NoteRevision.note_revision_id == latest.c.revision_id)
             .where(Note.deleted_at.is_(None))
@@ -62,10 +79,14 @@ class NoteRepository:
             is_default=note.is_default,
             updated_at=revision.created_at,
             version=version,
+            access=note.access,
         )
 
-    async def list_notes(self) -> list[NoteModel]:
-        """The user's notes, oldest first: by when their first revision was made"""
+    async def list_notes(self, owned: bool = False) -> list[NoteModel]:
+        """
+        The user's notes, oldest first: by when their first revision was made.
+        With owned, only their own, not the ones shared with them.
+        """
         created = (
             Select(
                 NoteRevision.note_id.label("note_id"),
@@ -79,6 +100,8 @@ class NoteRepository:
             .join(created, created.c.note_id == Note.note_id)
             .order_by(created.c.created_at, Note.note_id)
         )
+        if owned:
+            query = query.where(Note.owner == current_user_sql())
 
         results = await self.session.execute(query)
 
@@ -91,7 +114,7 @@ class NoteRepository:
         Makes the text the content of the note. Pass the action that made the
         edit. The caller has claimed the version the text is based on.
         """
-        note, _, _ = await self._raw_get_note_by_id(note_id)
+        note, *_ = await self._raw_get_note_by_id(note_id)
         self.session.add(
             NoteRevision(
                 note_id=note.note_id, note_text=text.strip(), note_action_id=action_id
@@ -120,9 +143,16 @@ class NoteRepository:
             await self.session.flush()
 
     async def _raw_get_note_by_id(
-        self, note_id: NoteId
+        self, note_id: NoteId, owned: bool = False
     ) -> tuple[Note, NoteRevision, int]:
+        """
+        A note the user may see. With owned, only one of their own: others
+        shared with them are not theirs to delete, share or make default.
+        """
         query = self._select_notes()
+        if owned or note_id == "default":
+            # The default notes of others who shared them are not the user's
+            query = query.where(Note.owner == current_user_sql())
         if note_id == "default":
             query = query.where(Note.is_default)
         else:
@@ -143,6 +173,10 @@ class NoteRepository:
 
     async def get_note_by_id(self, note_id: NoteId) -> NoteModel:
         return self.map_note(*await self._raw_get_note_by_id(note_id))
+
+    async def get_owned_note(self, note_id: NoteId) -> NoteModel:
+        """The note when it is the user's own, NoteDoesNotExist otherwise"""
+        return self.map_note(*await self._raw_get_note_by_id(note_id, owned=True))
 
     async def set_title(self, note_id: UUID, title: str | None) -> None:
         """Stores the title the LLM made, None falls back to the first line"""
@@ -199,13 +233,15 @@ class NoteRepository:
         return await self.get_note_by_id(note.note_id)
 
     async def set_default_note(self, note_id: UUID) -> NoteModel:
-        note, revision, version = await self._raw_get_note_by_id(note_id)
+        note, revision, version = await self._raw_get_note_by_id(note_id, owned=True)
 
         if not note.is_default:
             # Clear the old default first: the partial unique index allows
             # only one default per owner at any point.
             await self.session.execute(
-                update(Note).where(Note.is_default).values(is_default=False)
+                update(Note)
+                .where(Note.is_default, Note.owner == current_user_sql())
+                .values(is_default=False)
             )
             note.is_default = True
             await self.session.flush()
@@ -218,7 +254,7 @@ class NoteRepository:
         the default the oldest remaining note takes over, without any left the
         next read of "default" seeds a new one.
         """
-        note, _, _ = await self._raw_get_note_by_id(note_id)
+        note, *_ = await self._raw_get_note_by_id(note_id, owned=True)
         await self.lock_note(note.note_id)
 
         was_default = note.is_default
@@ -235,7 +271,7 @@ class NoteRepository:
         await self.session.flush()
 
         if was_default:
-            remaining = await self.list_notes()
+            remaining = await self.list_notes(owned=True)
             if remaining:
                 await self.set_default_note(remaining[0].note_id)
 
@@ -243,7 +279,7 @@ class NoteRepository:
         self, note_id: NoteId, limit: int
     ) -> list[NoteRevisionModel]:
         """The latest revisions of a note, oldest first"""
-        note, _, _ = await self._raw_get_note_by_id(note_id)
+        note, *_ = await self._raw_get_note_by_id(note_id)
         query = (
             Select(NoteRevision, NoteAction.action_text)
             .outerjoin(NoteAction)

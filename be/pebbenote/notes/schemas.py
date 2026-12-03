@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from pebbenote.actions.schemas import ActionModel
+from pebbenote.tables import NoteAccess
 
 
 class NoteModel(BaseModel):
@@ -16,6 +17,7 @@ class NoteModel(BaseModel):
     # The number of revisions of the note, an edit has to name the one it is
     # based on
     version: int
+    access: NoteAccess
 
 
 class NoteEditModel(BaseModel):

@@ -17,13 +17,16 @@ from pebbenote_cli.client.api.notes import (
     edit_note_by_id,
     get_note_by_id,
     list_notes,
-    share_note,
 )
+from pebbenote_cli.client.api.sharing import share_note
 from pebbenote_cli.client.models import (
     ActionAcceptedModel,
     ActionEditModel,
     InstructionsEditModel,
+    NoteAccess,
     NoteUpdateModel,
+    ShareAccess,
+    ShareCreateModel,
 )
 from pebbenote_cli.config import UNRESOLVED_FILE, load_config
 from pebbenote_cli.editor import edit_text
@@ -106,16 +109,23 @@ def cmd_delete(config, args):
 def cmd_list(config, _args):
     for note in api.call(config, list_notes):
         marker = "*" if note.is_default else " "
-        print(f"{marker} {note.note_id}  {note.title}")
+        shared = "  (shared with you)" if note.access == NoteAccess.WRITE else ""
+        print(f"{marker} {note.note_id}  {note.title}{shared}")
 
 
 def cmd_share(config, args):
-    link = api.call(config, share_note, note_id=args.note_id)
-    print(
-        "Anyone with this link can view the note until "
-        f"{link.expires_at.astimezone():%Y-%m-%d %H:%M}.",
-        file=sys.stderr,
+    access = ShareAccess.WRITE if args.write else ShareAccess.READ
+    link = api.call(
+        config,
+        share_note,
+        note_id=args.note_id,
+        body=ShareCreateModel(access=access),
     )
+    if args.write:
+        message = "Anyone with this link can sign in and edit the note"
+    else:
+        message = "Anyone with this link can view the note"
+    print(f"{message}, until you make it private.", file=sys.stderr)
     # Only the link, to pipe it to the clipboard
     print(f"{config.backend_url}{link.path}")
 
@@ -219,10 +229,17 @@ def main():
         "-y", "--yes", action="store_true", help="do not ask for confirmation"
     )
     delete.set_defaults(func=cmd_delete)
-    share = sub.add_parser("share", help="make a link anyone can view a note with")
+    share = sub.add_parser(
+        "share", help="get the link anyone can view a note with, or edit it"
+    )
     share.add_argument(
         "note_id", nargs="?", default="default"
     ).completer = complete_note_ids
+    share.add_argument(
+        "--write",
+        action="store_true",
+        help="a link to edit the note, after signing in, instead of viewing it",
+    )
     share.set_defaults(func=cmd_share)
     instructions = sub.add_parser(
         "instructions", help="edit the standing instructions, one per list item"

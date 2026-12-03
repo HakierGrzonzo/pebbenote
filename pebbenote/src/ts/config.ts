@@ -24,9 +24,6 @@ export type ConfigNote = {
   note_id: string;
   title: string;
   is_default: boolean;
-  // null when the link could not be made
-  share_url: string | null;
-  share_expires_at: string | null;
 };
 
 export type ConfigResult = {

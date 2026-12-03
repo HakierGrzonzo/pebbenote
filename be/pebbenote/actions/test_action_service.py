@@ -2,7 +2,7 @@ from datetime import timedelta
 from unittest import IsolatedAsyncioTestCase
 
 from pebbenote.config import settings
-from pebbenote.db import get_test_db
+from pebbenote.db import as_user, get_test_db, with_share_token
 from pebbenote.instructions.exceptions import InstructionsConflict
 from pebbenote.instructions.repository import UserInstructionRepository
 from pebbenote.instructions.schemas import InstructionsEditModel
@@ -11,7 +11,14 @@ from pebbenote.llm.schemas import Chat
 from pebbenote.notes.exceptions import NoteConflict
 from pebbenote.notes.repository import NoteRepository
 from pebbenote.notes.schemas import NoteUpdateModel
-from pebbenote.tables import ActionStatus, NoteAction, utc_now
+from pebbenote.tables import (
+    ActionStatus,
+    NoteAction,
+    NoteMember,
+    NoteShare,
+    ShareAccess,
+    utc_now,
+)
 
 from .action_service import NoteActionService
 from .prompts import apply_instructions_action_text, apply_instructions_preamble
@@ -102,6 +109,34 @@ class NoteActionServiceTestCase(IsolatedAsyncioTestCase):
                 if m.kind == "assistant"
             )
         )
+
+    async def test_a_member_dictates_with_their_own_instructions(self):
+        await self.set_instructions(["I should sort groceries."])
+        owners = await self.notes.get_note_by_id("default")
+        share = NoteShare(note_id=owners.note_id, access=ShareAccess.write, token="t")
+        self.session.add(share)
+        await self.session.flush()
+
+        async with as_user(self.session, "A friend"):
+            async with with_share_token(self.session, "t"):
+                self.session.add(
+                    NoteMember(
+                        note_id=owners.note_id, note_share_id=share.note_share_id
+                    )
+                )
+                await self.session.flush()
+            await self.set_instructions(["I should write in capitals."])
+            pending, _ = await self.service.enqueue_action(
+                ActionEditModel(note_id=owners.note_id, action="add milk")
+            )
+            note, _ = await self.service.apply_action(pending.note_action_id)
+
+        self.assertEqual(note.content, "- result")
+        assistant = [
+            m.content for m in self.called_chat().messages if m.kind == "assistant"
+        ]
+        self.assertTrue(any("capitals" in m for m in assistant))
+        self.assertFalse(any("sort groceries" in m for m in assistant))
 
     async def test_action_goes_from_pending_to_done(self):
         pending = await self.enqueue("add milk")

@@ -12,8 +12,8 @@ from .client.api.notes import (
     edit_note_by_id,
     get_note_by_id,
     list_notes,
-    share_note,
 )
+from .client.api.sharing import share_note
 from .client.models import (
     ActionAcceptedModel,
     ActionEditModel,
@@ -21,9 +21,12 @@ from .client.models import (
     ActionStatus,
     InstructionsEditModel,
     InstructionsModel,
+    NoteAccess,
     NoteModel,
     NoteUpdateModel,
     NoteViewModel,
+    ShareAccess,
+    ShareCreateModel,
     ShareLinkModel,
 )
 from .config import Config
@@ -39,6 +42,7 @@ NOTE = NoteViewModel(
     is_default=True,
     updated_at=UPDATED_AT,
     version=3,
+    access=NoteAccess.OWNER,
     actions=[],
     last_modified="Thu, 01 Jan 2026 00:00:00 GMT",
 )
@@ -142,6 +146,7 @@ class MainTestCase(TestCase):
                 is_default=False,
                 updated_at=UPDATED_AT,
                 version=1,
+                access=NoteAccess.WRITE,
             ),
         ]
         stdout, _ = self.run_cli("list")
@@ -149,7 +154,8 @@ class MainTestCase(TestCase):
         self.call.assert_called_once_with(CONFIG, list_notes)
         self.assertEqual(
             stdout,
-            f"* {NOTE_ID}  Shopping: milk\n  00000000-0000-0000-0000-00000000000b  \n",
+            f"* {NOTE_ID}  Shopping: milk\n"
+            "  00000000-0000-0000-0000-00000000000b    (shared with you)\n",
         )
 
     def test_instructions_without_tty_prints_list(self):
@@ -224,6 +230,7 @@ class MainTestCase(TestCase):
             is_default=True,
             updated_at=UPDATED_AT,
             version=4,
+            access=NoteAccess.OWNER,
         )
 
     def test_edit_merges_changes_in_other_places(self):
@@ -306,6 +313,7 @@ class MainTestCase(TestCase):
             is_default=True,
             updated_at=UPDATED_AT,
             version=4,
+            access=NoteAccess.OWNER,
         )
         stdout, stderr = self.run_cli("action", "add", "oat", "milk")
 
@@ -371,6 +379,7 @@ class MainTestCase(TestCase):
                 is_default=False,
                 updated_at=UPDATED_AT,
                 version=1,
+                access=NoteAccess.OWNER,
             ),
         ]
 
@@ -435,23 +444,42 @@ class MainTestCase(TestCase):
         self.assertIn("--yes", ctx.exception.code)
         self.assertEqual(self.call.call_count, 1)
 
-    def test_share_prints_only_the_link_to_stdout(self):
-        self.call.return_value = ShareLinkModel(
-            path="/shared/token", expires_at=datetime(2026, 1, 8, 12, tzinfo=UTC)
+    def share_link(self, access=ShareAccess.READ) -> ShareLinkModel:
+        return ShareLinkModel(
+            note_share_id=UUID(int=1),
+            access=access,
+            path="/shared/token",
+            created_at=datetime(2026, 1, 8, 12, tzinfo=UTC),
         )
+
+    def test_share_prints_only_the_link_to_stdout(self):
+        self.call.return_value = self.share_link()
         stdout, stderr = self.run_cli("share", "abc")
 
-        self.call.assert_called_once_with(CONFIG, share_note, note_id="abc")
+        self.call.assert_called_once_with(
+            CONFIG,
+            share_note,
+            note_id="abc",
+            body=ShareCreateModel(access=ShareAccess.READ),
+        )
         self.assertEqual(stdout, "http://backend/shared/token\n")
-        self.assertIn("Anyone with this link can view the note until 2026-01-", stderr)
+        self.assertIn("Anyone with this link can view the note", stderr)
 
     def test_share_defaults_to_default_note(self):
-        self.call.return_value = ShareLinkModel(
-            path="/shared/token", expires_at=datetime(2026, 1, 8, 12, tzinfo=UTC)
-        )
+        self.call.return_value = self.share_link()
         self.run_cli("share")
 
-        self.call.assert_called_once_with(CONFIG, share_note, note_id="default")
+        self.assertEqual(self.call.call_args.kwargs["note_id"], "default")
+
+    def test_share_write_link(self):
+        self.call.return_value = self.share_link(ShareAccess.WRITE)
+        _, stderr = self.run_cli("share", "--write", "abc")
+
+        self.assertEqual(
+            self.call.call_args.kwargs["body"],
+            ShareCreateModel(access=ShareAccess.WRITE),
+        )
+        self.assertIn("can sign in and edit the note", stderr)
 
     def test_cli_error_exits_with_message(self):
         self.call.side_effect = CliError("boom")

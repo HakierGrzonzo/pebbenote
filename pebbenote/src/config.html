@@ -13,9 +13,6 @@
   .row { display: flex; align-items: center; gap: 8px; }
   .row label { flex: 1; }
   .row button { margin-top: 0; padding: 4px 10px; font-size: 14px; }
-  .share { margin: 0 0 12px; }
-  .share button { margin: 8px 12px 0 0; padding: 4px 10px; font-size: 14px; }
-  .share p { margin: 8px 0 0; font-size: 14px; color: #ccc; }
   .notice { padding: 8px; border: 1px solid #c90; }
   .notice:empty, fieldset:disabled { display: none; }
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -48,8 +45,6 @@
   var loaded = false;
   var pending = [];
   var deleted = [];
-  // The note whose link is shown
-  var sharedId = null;
   var defaultId = null;
   var initialDefault = null;
 
@@ -105,7 +100,6 @@
       pending = [];
     }
     deleted = [];
-    sharedId = null;
     defaultId = initialDefault = null;
     (notes || []).forEach(function (n) { if (n.is_default) { defaultId = initialDefault = n.note_id; } });
     var box = byId("signin");
@@ -141,35 +135,6 @@
     var first = (text.split("\n")[0] || "").trim() || "(empty)";
     return (first.length > 40 ? first.slice(0, 40) + "…" : first) + suffix;
   }
-  // On the phone the page is a data: url, where navigator.clipboard may be missing
-  function shareBox(note) {
-    var box = document.createElement("div");
-    box.className = "share";
-    var input = document.createElement("input");
-    input.type = "text";
-    input.readOnly = true;
-    input.value = note.share_url;
-    function select() {
-      input.focus();
-      input.setSelectionRange(0, input.value.length);
-    }
-    input.onclick = select;
-    var copy = document.createElement("button");
-    copy.textContent = "Copy";
-    copy.onclick = function () {
-      select();
-      var copied = false;
-      try { copied = document.execCommand("copy"); } catch (e) {}
-      // The link stays selected to copy it by hand
-      copy.textContent = copied ? "Copied" : "Copy the selected link";
-    };
-    var open = link(note.share_url, "Open");
-    var info = document.createElement("p");
-    info.textContent = "Anyone with this link can view the note until " +
-      new Date(note.share_expires_at).toLocaleString() + ".";
-    [input, copy, open, info].forEach(function (e) { box.appendChild(e); });
-    return { element: box, select: select };
-  }
   function render() {
     var box = byId("notes");
     box.textContent = "";
@@ -177,7 +142,7 @@
       box.textContent = signInUrl ? "Sign in to see notes." : "Backend unreachable - notes unavailable.";
       return;
     }
-    var rows = notes.map(function (n) { return { id: n.note_id, text: label(n.title, ""), note: n }; })
+    var rows = notes.map(function (n) { return { id: n.note_id, text: label(n.title, "") }; })
       .concat(pending.map(function (t, i) { return { id: "new:" + i, text: label(t, " (new)") }; }));
     rows.forEach(function (r) {
       var isDeleted = deleted.indexOf(r.id) >= 0;
@@ -193,16 +158,6 @@
       l.appendChild(radio);
       l.appendChild(document.createTextNode(" " + r.text + (r.id === defaultId ? " - default" : "")));
       row.appendChild(l);
-      var canShare = r.note && r.note.share_url && !isDeleted;
-      if (canShare) {
-        var share = document.createElement("button");
-        share.textContent = "Share";
-        share.onclick = function () {
-          sharedId = sharedId === r.id ? null : r.id;
-          render();
-        };
-        row.appendChild(share);
-      }
       if (r.id.indexOf("new:") !== 0) {
         var del = document.createElement("button");
         del.textContent = isDeleted ? "Undo" : "Delete";
@@ -219,11 +174,6 @@
         row.appendChild(del);
       }
       box.appendChild(row);
-      if (canShare && sharedId === r.id) {
-        var shared = shareBox(r.note);
-        box.appendChild(shared.element);
-        shared.select();
-      }
     });
   }
   function save(url) {

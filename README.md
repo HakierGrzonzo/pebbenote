@@ -147,11 +147,11 @@ The backend connects as `pebbenote_app`, a role the migrations create with
 the signed-in user's rows. To change the password, set it and run the
 migrations again, or `ALTER ROLE` by hand.
 
-`SHARE_LINK_SECRET` signs the links to shared notes (`openssl rand -hex 32`),
-the stack doesn't start without it. Anyone with a link can view its note
-without signing in, until it expires after 7 days or the note is deleted.
-Links can't be cancelled one by one, changing the secret cancels them all. They
-are opened at `/shared/` on the backend, a page of the web frontend that reads
+The owner of a note shares it with a link: anyone with a read link views the
+note without signing in, a write link lets people sign in (or register) and
+add the note to their notes, to edit and dictate into it. Links work until the
+owner revokes them or makes the note private, which also removes everyone who
+joined; they are stored in `note_share` and `note_member`. They are opened at `/shared/` on the backend, a page of the web frontend that reads
 the note from `/api/shared/`, so a reverse proxy must not ask for a login on
 either. They also show up in the access logs and traces in Grafana.
 

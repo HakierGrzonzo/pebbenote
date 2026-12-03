@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { NoteModel, ShareLinkModel } from '@/api'
+import { NoteAccess, type NoteModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import { isApiError } from '@/apiErrors'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import NotFoundView from './NotFoundView.vue'
 import FancyButton from '@/components/FancyButton.vue'
+import ShareDialog from '@/components/ShareDialog.vue'
 import { ask } from '@/popup'
 
 const { id } = defineProps<{ id: string }>()
@@ -15,13 +16,8 @@ const saving = ref(false)
 // The note as it is now on the server, after another edit beat ours
 const conflict = ref<NoteModel | null>(null)
 const saveError = ref<'deleted' | 'failed' | null>(null)
-// Sharing the open note, with the link it made last
-type Share =
-  | { state: 'idle' }
-  | { state: 'sharing' }
-  | { state: 'failed' }
-  | ({ state: 'shared'; url: string; copied: boolean } & ShareLinkModel)
-const share = ref<Share>({ state: 'idle' })
+// Whether the owner has the sharing of the open note shown
+const sharingShown = ref(false)
 
 // Aborted when another note opens or the view goes, closing its popups
 let shown = new AbortController()
@@ -36,7 +32,7 @@ async function getNote() {
   loadState.value = 'loading'
   conflict.value = null
   saveError.value = null
-  share.value = { state: 'idle' }
+  sharingShown.value = false
   try {
     note.value = await apiClient.notes.getNoteById(id)
   } catch (e) {
@@ -99,40 +95,6 @@ async function askAboutConflict() {
   else save()
 }
 
-async function shareNote() {
-  if (note.value === null) return
-  const noteId = note.value.note_id
-  share.value = { state: 'sharing' }
-  try {
-    const link = await apiClient.notes.shareNote(noteId)
-    // Another note opened meanwhile
-    if (note.value?.note_id !== noteId) return
-    // The path is the frontend's own page, whatever origin the backend has
-    const url = window.location.origin + link.path
-    let copied = false
-    try {
-      await navigator.clipboard.writeText(url)
-      copied = true
-    } catch {
-      // No clipboard access, the link is shown to copy by hand
-    }
-    share.value = { state: 'shared', ...link, url, copied }
-  } catch {
-    // Another note opened meanwhile, it has its own state
-    if (note.value?.note_id !== noteId) return
-    share.value = { state: 'failed' }
-  }
-}
-
-const shareExpiresAt = computed(() =>
-  share.value.state === 'shared'
-    ? new Date(share.value.expires_at).toLocaleString(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      })
-    : '',
-)
-
 function warnBeforeClosing(event: BeforeUnloadEvent) {
   if (unsaved.value) event.preventDefault()
 }
@@ -158,23 +120,21 @@ onUnmounted(() => {
   <template v-else-if="note">
     <div class="header">
       <h2>{{ note.title || 'Untitled note' }}</h2>
-      <FancyButton :disabled="share.state === 'sharing'" @click="shareNote">Share</FancyButton>
+      <FancyButton
+        v-if="note.access === NoteAccess.OWNER"
+        aria-haspopup="dialog"
+        @click="sharingShown = true"
+      >
+        Share
+      </FancyButton>
+      <span v-else class="shared">Shared with you</span>
     </div>
-    <p v-if="share.state === 'failed'" role="alert">Couldn't make a link, try again.</p>
-    <div v-else-if="share.state === 'shared'" class="share" role="status">
-      <!-- Only to copy by hand, when the clipboard can't be used -->
-      <input
-        v-if="!share.copied"
-        :value="share.url"
-        readonly
-        aria-label="Link to the note"
-        @focus="($event.target as HTMLInputElement).select()"
-      />
-      <p>
-        {{ share.copied ? 'Link copied. ' : '' }}Anyone with this link can view the note until
-        {{ shareExpiresAt }}.
-      </p>
-    </div>
+    <ShareDialog
+      v-if="sharingShown && note.access === NoteAccess.OWNER"
+      :key="note.note_id"
+      :note-id="note.note_id"
+      @close="sharingShown = false"
+    />
     <div v-if="conflict" class="actions" role="alert">
       This note was changed somewhere else, it is not saved.
       <FancyButton @click="askAboutConflict">Resolve</FancyButton>
@@ -199,14 +159,8 @@ onUnmounted(() => {
   justify-content: space-between;
 }
 
-.share input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 4px;
-  font: inherit;
-  color: var(--foreground);
-  background-color: var(--background);
-  border: 1px solid var(--color8);
+.shared {
+  color: var(--color8);
 }
 
 .actions {

@@ -8,6 +8,7 @@ import SignedOutView from '../views/SignedOutView.vue'
 import NoteEditView from '@/views/NoteEditView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 import SharedNoteView from '@/views/SharedNoteView.vue'
+import JoinNoteView from '@/views/JoinNoteView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -42,11 +43,18 @@ export function createAppRouter(history: RouterHistory) {
         children: [
           { path: '', name: 'home', component: HomeView },
           { path: 'notes/:id', name: 'note-edit', component: NoteEditView, props: true },
+          // From the page of an edit link, after signing in or registering
+          {
+            path: 'shared/:token/join',
+            name: 'join-note',
+            component: JoinNoteView,
+            props: true,
+          },
           { path: ':pathMatch(.*)*', name: 'not-found', component: NotFoundView },
         ],
       },
       {
-        // The links made by POST /api/note/{id}/share, for people without an account
+        // The links made by POST /api/note/{id}/share, open without an account
         path: '/shared/:token',
         name: 'shared-note',
         component: SharedNoteView,
