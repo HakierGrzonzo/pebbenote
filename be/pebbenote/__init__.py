@@ -9,7 +9,7 @@ from fastapi.routing import APIRoute
 from .actions.router import action_router
 from .auth import get_current_user
 from .config import settings
-from .frontend import mount_frontend
+from .frontend import mount_frontend, watch_redirect_router
 from .instructions.router import instruction_router
 from .notes.exceptions import NoteDoesNotExist
 from .notes.router import note_router
@@ -99,6 +99,7 @@ for prefix, include_in_schema in [("/api", True), ("", False)]:
 app.include_router(shared_api_router, prefix="/api")
 if settings.FRONTEND_URL and not settings.STATIC_DIR:
     app.include_router(shared_redirect_router)
+    app.include_router(watch_redirect_router)
 
 # Last, so it only gets the paths no route above matched
 if settings.STATIC_DIR:
