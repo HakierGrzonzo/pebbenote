@@ -200,9 +200,6 @@ onMounted(load)
   flex-direction: column;
   gap: 12px;
   align-items: flex-start;
-  margin-block: 12px;
-  padding: 12px;
-  border: 1px solid var(--color8);
 }
 
 .level,

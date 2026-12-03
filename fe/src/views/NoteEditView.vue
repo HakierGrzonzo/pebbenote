@@ -5,7 +5,7 @@ import { isApiError } from '@/apiErrors'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import NotFoundView from './NotFoundView.vue'
 import FancyButton from '@/components/FancyButton.vue'
-import NoteSharing from '@/components/NoteSharing.vue'
+import ShareDialog from '@/components/ShareDialog.vue'
 import { ask } from '@/popup'
 
 const { id } = defineProps<{ id: string }>()
@@ -122,17 +122,18 @@ onUnmounted(() => {
       <h2>{{ note.title || 'Untitled note' }}</h2>
       <FancyButton
         v-if="note.access === NoteAccess.OWNER"
-        :aria-expanded="sharingShown"
-        @click="sharingShown = !sharingShown"
+        aria-haspopup="dialog"
+        @click="sharingShown = true"
       >
         Share
       </FancyButton>
       <span v-else class="shared">Shared with you</span>
     </div>
-    <NoteSharing
+    <ShareDialog
       v-if="sharingShown && note.access === NoteAccess.OWNER"
       :key="note.note_id"
       :note-id="note.note_id"
+      @close="sharingShown = false"
     />
     <div v-if="conflict" class="actions" role="alert">
       This note was changed somewhere else, it is not saved.

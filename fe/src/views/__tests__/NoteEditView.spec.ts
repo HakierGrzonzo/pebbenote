@@ -4,7 +4,7 @@ import vueDebounce from 'vue-debounce'
 import { NoteAccess, type NoteModel, type NoteViewModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import NoteEditView from '../NoteEditView.vue'
-import NoteSharing from '@/components/NoteSharing.vue'
+import ShareDialog from '@/components/ShareDialog.vue'
 import { apiError } from '@/__tests__/apiError'
 import { answerPopup, withPopups } from '@/__tests__/withPopups'
 import { dismissAll } from '@/popup'
@@ -34,7 +34,7 @@ async function open() {
     props: { id: 'n1' },
     global: {
       directives: { debounce: vueDebounce() },
-      stubs: ['RouterLink', 'NoteSharing'],
+      stubs: ['RouterLink', 'ShareDialog'],
     },
   })
   await flushPromises()
@@ -310,12 +310,21 @@ describe('NoteEditView', () => {
   describe('sharing', () => {
     it('shows who the note is shared with when asked', async () => {
       const wrapper = await open()
-      expect(wrapper.findComponent(NoteSharing).exists()).toBe(false)
+      expect(wrapper.findComponent(ShareDialog).exists()).toBe(false)
 
       await wrapper.get('.header button').trigger('click')
 
-      expect(wrapper.getComponent(NoteSharing).props('noteId')).toBe('n1')
-      expect(wrapper.get('.header button').attributes('aria-expanded')).toBe('true')
+      expect(wrapper.getComponent(ShareDialog).props('noteId')).toBe('n1')
+    })
+
+    it('hides the sharing when its dialog closes', async () => {
+      const wrapper = await open()
+      await wrapper.get('.header button').trigger('click')
+
+      wrapper.getComponent(ShareDialog).vm.$emit('close')
+      await flushPromises()
+
+      expect(wrapper.findComponent(ShareDialog).exists()).toBe(false)
     })
 
     it('hides the sharing when another note opens', async () => {
@@ -325,7 +334,7 @@ describe('NoteEditView', () => {
       await wrapper.setProps({ id: 'n2' })
       await flushPromises()
 
-      expect(wrapper.findComponent(NoteSharing).exists()).toBe(false)
+      expect(wrapper.findComponent(ShareDialog).exists()).toBe(false)
     })
 
     it('a note shared with the user is not theirs to share', async () => {
