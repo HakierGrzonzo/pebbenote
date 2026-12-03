@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import Select, Text, desc, func, update
+from sqlalchemy import Enum, Select, desc, func, update
 from sqlalchemy.dialects.postgresql import insert
 
 from pebbenote.db import DbSession
@@ -39,6 +39,15 @@ DEFAULT_NOTE_TEXT = "\n".join(
 )
 
 
+# note_access() returns text, this reads it as a NoteAccess
+NOTE_ACCESS_TYPE = Enum(
+    NoteAccess,
+    native_enum=False,
+    create_constraint=False,
+    values_callable=lambda e: [m.value for m in e],
+)
+
+
 def fallback_title(content: str) -> str:
     """The title of a note before the LLM has made one: its first line"""
     first_line = content.split("\n", 1)[0].strip()
@@ -49,7 +58,7 @@ class NoteRepository:
     def __init__(self, session: DbSession) -> None:
         self.session = session
 
-    def _select_notes(self) -> Select[tuple[Note, NoteRevision, int, str]]:
+    def _select_notes(self) -> Select[tuple[Note, NoteRevision, int, NoteAccess]]:
         """
         The notes the user may see, their own and the ones shared with them,
         with their latest revision, which holds the content, their version:
@@ -63,7 +72,7 @@ class NoteRepository:
                 Note,
                 NoteRevision,
                 latest.c.version,
-                func.note_access(Note.note_id, type_=Text),
+                func.note_access(Note.note_id, type_=NOTE_ACCESS_TYPE),
             )
             .join(latest, latest.c.parent_id == Note.note_id)
             .join(NoteRevision, NoteRevision.note_revision_id == latest.c.revision_id)
@@ -74,7 +83,7 @@ class NoteRepository:
 
     @classmethod
     def map_note(
-        cls, note: Note, revision: NoteRevision, version: int, access: str
+        cls, note: Note, revision: NoteRevision, version: int, access: NoteAccess
     ) -> NoteModel:
         return NoteModel(
             note_id=note.note_id,
@@ -83,7 +92,7 @@ class NoteRepository:
             is_default=note.is_default,
             updated_at=revision.created_at,
             version=version,
-            access=NoteAccess(access),
+            access=access,
         )
 
     async def list_notes(self, owned: bool = False) -> list[NoteModel]:
@@ -148,7 +157,7 @@ class NoteRepository:
 
     async def _raw_get_note_by_id(
         self, note_id: NoteId, owned: bool = False
-    ) -> tuple[Note, NoteRevision, int, str]:
+    ) -> tuple[Note, NoteRevision, int, NoteAccess]:
         """
         A note the user may see. With owned, only one of their own: others
         shared with them are not theirs to delete, share or make default.
