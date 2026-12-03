@@ -7,8 +7,9 @@ running the stack.
 
 ## Testing
 
-CI (`.github/workflows/ci.yml`) runs eight jobs: pre-commit, backend tests,
-CLI tests, watchapp JS tests, and frontend lint, format, tests and build. Run
+CI (`.github/workflows/ci.yml`) runs nine jobs: pre-commit, backend tests,
+CLI tests, watchapp JS tests, frontend lint, format, tests and build, and
+`tofu validate` of the Keycloak config. Run
 the same locally before pushing.
 
 ### Backend (`be/`)
@@ -99,7 +100,7 @@ not several refs or booleans that have to be kept in step (`sharing`,
 
 `pre-commit run --all-files` from the repo root: ruff for Python, eslint and
 prettier for the watchapp TS (needs `npm install` in `pebbenote/` first),
-clang-format for C, and oxlint, eslint and prettier for the frontend through
+clang-format for C, `tofu fmt` for `keycloak/tofu/`, and oxlint, eslint and prettier for the frontend through
 `npm run lint` and `npm run format` (needs `npm install` in `fe/` first).
 In `be/`, `poetry run ruff check .` and `poetry run ruff format .` are quicker.
 
@@ -110,6 +111,11 @@ the local stack (`docker compose up --build --watch`, Ollama on the host with
 the models pulled). The `be` and `worker` containers sync and reload `be/`, but
 migrations are manual:
 `docker compose exec be poetry run alembic upgrade head`.
+
+The Keycloak realm is OpenTofu config in `keycloak/tofu/`: apply changes with
+`keycloak/tofu.sh dev apply` (local state per workspace, `dev` and `prod`),
+and check `keycloak/tofu.sh dev plan` shows no changes after. Keep only the
+real clients there, `get-token.sh` makes the `pebbenote-dev` client itself.
 
 Get a token with password login (local only, creates the `pebbenote-dev`
 client and the user through the Keycloak admin API when missing):
