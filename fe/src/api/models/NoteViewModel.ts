@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 import type { ActionModel } from './ActionModel'
+import type { NoteAccess } from './NoteAccess'
 export type NoteViewModel = {
   note_id: string
   content: string
@@ -10,6 +11,7 @@ export type NoteViewModel = {
   is_default: boolean
   updated_at: string
   version: number
+  access: NoteAccess
   actions: Array<ActionModel>
   last_modified: string
 }

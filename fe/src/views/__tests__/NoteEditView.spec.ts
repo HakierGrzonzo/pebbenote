@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import vueDebounce from 'vue-debounce'
-import type { NoteModel, NoteViewModel } from '@/api'
+import { NoteAccess, type NoteModel, type NoteViewModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import NoteEditView from '../NoteEditView.vue'
+import NoteSharing from '@/components/NoteSharing.vue'
 import { apiError } from '@/__tests__/apiError'
 import { answerPopup, withPopups } from '@/__tests__/withPopups'
 import { dismissAll } from '@/popup'
@@ -13,7 +14,6 @@ vi.mock('@/apiClient', () => ({
     notes: {
       getNoteById: vi.fn<typeof apiClient.notes.getNoteById>(),
       editNoteById: vi.fn<typeof apiClient.notes.editNoteById>(),
-      shareNote: vi.fn<typeof apiClient.notes.shareNote>(),
     },
   },
 }))
@@ -25,13 +25,17 @@ const saved: NoteModel = {
   is_default: false,
   updated_at: '',
   version: 1,
+  access: NoteAccess.OWNER,
 }
 const loaded: NoteViewModel = { ...saved, actions: [], last_modified: '' }
 
 async function open() {
   const wrapper = mount(withPopups(NoteEditView), {
     props: { id: 'n1' },
-    global: { directives: { debounce: vueDebounce() }, stubs: ['RouterLink'] },
+    global: {
+      directives: { debounce: vueDebounce() },
+      stubs: ['RouterLink', 'NoteSharing'],
+    },
   })
   await flushPromises()
   return wrapper
@@ -304,77 +308,37 @@ describe('NoteEditView', () => {
   })
 
   describe('sharing', () => {
-    const link = { path: '/shared/a.b.c', expires_at: '2026-12-09T10:00:00Z' }
-    const url = `${window.location.origin}/shared/a.b.c`
-    let writeText: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>
+    it('shows who the note is shared with when asked', async () => {
+      const wrapper = await open()
+      expect(wrapper.findComponent(NoteSharing).exists()).toBe(false)
 
-    beforeEach(() => {
-      writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue()
-      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    })
-
-    async function share(wrapper: Awaited<ReturnType<typeof open>>) {
       await wrapper.get('.header button').trigger('click')
-      await flushPromises()
-    }
 
-    it('makes a link to the note and copies it', async () => {
-      vi.mocked(apiClient.notes.shareNote).mockResolvedValue(link)
-      const wrapper = await open()
-      await share(wrapper)
-
-      expect(apiClient.notes.shareNote).toHaveBeenCalledExactlyOnceWith('n1')
-      expect(writeText).toHaveBeenCalledExactlyOnceWith(url)
-      expect(wrapper.find('.share input').exists()).toBe(false)
-      expect(wrapper.get('[role=status]').text()).toContain(
-        'Link copied. Anyone with this link can view the note until',
-      )
+      expect(wrapper.getComponent(NoteSharing).props('noteId')).toBe('n1')
+      expect(wrapper.get('.header button').attributes('aria-expanded')).toBe('true')
     })
 
-    it('shows the link when it cannot be copied', async () => {
-      vi.mocked(apiClient.notes.shareNote).mockResolvedValue(link)
-      writeText.mockRejectedValue(new Error('denied'))
-      const wrapper = await open()
-      await share(wrapper)
-
-      expect(wrapper.get<HTMLInputElement>('.share input').element.value).toBe(url)
-      expect(wrapper.get('[role=status]').text()).not.toContain('Copied')
-    })
-
-    it('says when the link cannot be made', async () => {
-      vi.mocked(apiClient.notes.shareNote).mockRejectedValue(apiError(500))
-      const wrapper = await open()
-      await share(wrapper)
-
-      expect(wrapper.get('[role=alert]').text()).toContain("Couldn't make a link")
-      expect(wrapper.find('.share').exists()).toBe(false)
-    })
-
-    it('forgets the link when another note opens', async () => {
-      vi.mocked(apiClient.notes.shareNote).mockResolvedValue(link)
-      const wrapper = await open()
-      await share(wrapper)
-      await wrapper.setProps({ id: 'n2' })
-      await flushPromises()
-
-      expect(wrapper.find('.share').exists()).toBe(false)
-    })
-
-    it('drops a link that arrives after another note opened', async () => {
-      let finish!: (value: typeof link) => void
-      vi.mocked(apiClient.notes.shareNote).mockImplementation(
-        () => new Promise((resolve) => (finish = resolve)) as never,
-      )
+    it('hides the sharing when another note opens', async () => {
       const wrapper = await open()
       await wrapper.get('.header button').trigger('click')
       vi.mocked(apiClient.notes.getNoteById).mockResolvedValue({ ...loaded, note_id: 'n2' })
       await wrapper.setProps({ id: 'n2' })
       await flushPromises()
-      finish(link)
-      await flushPromises()
 
-      expect(writeText).not.toHaveBeenCalled()
-      expect(wrapper.find('.share').exists()).toBe(false)
+      expect(wrapper.findComponent(NoteSharing).exists()).toBe(false)
+    })
+
+    it('a note shared with the user is not theirs to share', async () => {
+      vi.mocked(apiClient.notes.getNoteById).mockResolvedValue({
+        ...loaded,
+        access: NoteAccess.WRITE,
+      })
+      const wrapper = await open()
+
+      expect(wrapper.find('.header button').exists()).toBe(false)
+      expect(wrapper.get('.header').text()).toContain('Shared with you')
+      // They edit it like their own
+      expect(wrapper.get('textarea').attributes('readonly')).toBeUndefined()
     })
   })
 })

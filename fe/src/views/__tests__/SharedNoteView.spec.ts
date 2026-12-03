@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import type { SharedNoteModel } from '@/api'
+import { ShareAccess, type SharedNoteModel } from '@/api'
 import { publicApiClient } from '@/apiClient'
 import { apiError } from '@/__tests__/apiError'
 import SharedNoteView from '../SharedNoteView.vue'
@@ -17,10 +17,14 @@ const note: SharedNoteModel = {
   title: 'Shopping list',
   content: 'Groceries\n- milk\n  - oat',
   updated_at: '2026-03-04T05:06:07.123456Z',
+  access: ShareAccess.READ,
 }
 
 async function open() {
-  const wrapper = mount(SharedNoteView, { props: { token: 't1' } })
+  const wrapper = mount(SharedNoteView, {
+    props: { token: 't1' },
+    global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
+  })
   await flushPromises()
   return wrapper
 }
@@ -42,6 +46,24 @@ describe('SharedNoteView', () => {
     expect(wrapper.get('.content').element.textContent).toBe('Groceries\n- milk\n  - oat')
     expect(wrapper.get('footer').text()).toBe('Last updated 2026-03-04 05:06 UTC')
     expect(document.title).toBe('Shopping list')
+  })
+
+  it('a view link offers no editing', async () => {
+    vi.mocked(publicApiClient.sharing.getSharedNote).mockResolvedValue(note)
+    const wrapper = await open()
+
+    expect(wrapper.find('.join').exists()).toBe(false)
+  })
+
+  it('an edit link leads to signing in and joining', async () => {
+    vi.mocked(publicApiClient.sharing.getSharedNote).mockResolvedValue({
+      ...note,
+      access: ShareAccess.WRITE,
+    })
+    const wrapper = await open()
+
+    expect(wrapper.get('.join').text()).toContain('You were invited to edit this note.')
+    expect(wrapper.get('.join a').attributes('href')).toBe('/shared/t1/join')
   })
 
   it('restores the page title when it goes', async () => {
@@ -69,7 +91,7 @@ describe('SharedNoteView', () => {
     const wrapper = await open()
 
     expect(wrapper.get('h1').text()).toBe('Note unavailable')
-    expect(wrapper.text()).toContain('This link has expired or the note is no longer available.')
+    expect(wrapper.text()).toContain('This link was turned off or the note is no longer available.')
     expect(wrapper.find('button').exists()).toBe(false)
   })
 

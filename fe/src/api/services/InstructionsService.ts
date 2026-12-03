@@ -22,7 +22,7 @@ export class InstructionsService {
   /**
    * Replace Instructions
    * Replaces the standing instructions. Unless `apply` is false, the new ones
-   * are then applied in the background to every note of the user.
+   * are then applied in the background to every note the user owns.
    * @param requestBody
    * @param apply
    * @returns InstructionsModel Successful Response

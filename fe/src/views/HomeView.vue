@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NoteModel } from '@/api'
+import { NoteAccess, type NoteModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import { isApiError } from '@/apiErrors'
 import { onMounted, ref } from 'vue'
@@ -90,13 +90,17 @@ async function createNote() {
         <td>
           {{ note.title }}
           <span v-if="note.is_default" title="This note is the default">*</span>
+          <span v-if="note.access !== NoteAccess.OWNER" class="shared">(shared with you)</span>
         </td>
         <td>
           <FancyButton :to="`/notes/${note.note_id}`">Edit</FancyButton>
-          <FancyButton :disabled="note.is_default" @click="() => setDefault(note)">
-            Make default
-          </FancyButton>
-          <FancyButton @click="() => deleteNote(note)">Delete</FancyButton>
+          <!-- Only the owner's to make default or delete -->
+          <template v-if="note.access === NoteAccess.OWNER">
+            <FancyButton :disabled="note.is_default" @click="() => setDefault(note)">
+              Make default
+            </FancyButton>
+            <FancyButton @click="() => deleteNote(note)">Delete</FancyButton>
+          </template>
         </td>
       </tr>
     </tbody>
@@ -130,5 +134,10 @@ td:last-child {
 
 td {
   margin-block: 8px;
+}
+
+.shared {
+  font-size: 80%;
+  color: var(--color8);
 }
 </style>
