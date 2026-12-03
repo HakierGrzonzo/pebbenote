@@ -83,7 +83,7 @@ def sync_detailed(
     """Replace Instructions
 
      Replaces the standing instructions. Unless `apply` is false, the new ones
-    are then applied in the background to every note of the user.
+    are then applied in the background to every note the user owns.
 
     Args:
         apply (bool | Unset):  Default: True.
@@ -118,7 +118,7 @@ def sync(
     """Replace Instructions
 
      Replaces the standing instructions. Unless `apply` is false, the new ones
-    are then applied in the background to every note of the user.
+    are then applied in the background to every note the user owns.
 
     Args:
         apply (bool | Unset):  Default: True.
@@ -148,7 +148,7 @@ async def asyncio_detailed(
     """Replace Instructions
 
      Replaces the standing instructions. Unless `apply` is false, the new ones
-    are then applied in the background to every note of the user.
+    are then applied in the background to every note the user owns.
 
     Args:
         apply (bool | Unset):  Default: True.
@@ -181,7 +181,7 @@ async def asyncio(
     """Replace Instructions
 
      Replaces the standing instructions. Unless `apply` is false, the new ones
-    are then applied in the background to every note of the user.
+    are then applied in the background to every note the user owns.
 
     Args:
         apply (bool | Unset):  Default: True.

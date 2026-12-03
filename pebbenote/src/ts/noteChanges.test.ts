@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 
-import { NoteModel } from "./api";
+import { NoteAccess, NoteModel } from "./api";
 import { ConfigResult } from "./config";
 import { NoteChangesApi, applyNoteChanges } from "./noteChanges";
 
@@ -13,6 +13,7 @@ function note(noteId: string): NoteModel {
     is_default: false,
     updated_at: new Date().toISOString(),
     version: 1,
+    access: NoteAccess.OWNER,
   };
 }
 

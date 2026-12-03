@@ -165,8 +165,8 @@
     };
     var open = link(note.share_url, "Open");
     var info = document.createElement("p");
-    info.textContent = "Anyone with this link can view the note until " +
-      new Date(note.share_expires_at).toLocaleString() + ".";
+    info.textContent = "Anyone with this link can view the note, until you " +
+      "make it private in the web app.";
     [input, copy, open, info].forEach(function (e) { box.appendChild(e); });
     return { element: box, select: select };
   }

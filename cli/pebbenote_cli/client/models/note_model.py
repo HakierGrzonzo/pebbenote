@@ -8,6 +8,8 @@ from uuid import UUID
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..models.note_access import NoteAccess
+
 T = TypeVar("T", bound="NoteModel")
 
 
@@ -21,6 +23,7 @@ class NoteModel:
         is_default (bool):
         updated_at (datetime.datetime):
         version (int):
+        access (NoteAccess): What the user may do with a note
     """
 
     note_id: UUID
@@ -29,6 +32,7 @@ class NoteModel:
     is_default: bool
     updated_at: datetime.datetime
     version: int
+    access: NoteAccess
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -44,6 +48,8 @@ class NoteModel:
 
         version = self.version
 
+        access = self.access.value
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -54,6 +60,7 @@ class NoteModel:
                 "is_default": is_default,
                 "updated_at": updated_at,
                 "version": version,
+                "access": access,
             }
         )
 
@@ -74,6 +81,8 @@ class NoteModel:
 
         version = d.pop("version")
 
+        access = NoteAccess(d.pop("access"))
+
         note_model = cls(
             note_id=note_id,
             content=content,
@@ -81,6 +90,7 @@ class NoteModel:
             is_default=is_default,
             updated_at=updated_at,
             version=version,
+            access=access,
         )
 
         note_model.additional_properties = d

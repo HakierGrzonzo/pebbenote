@@ -5,7 +5,6 @@
 import type { NoteModel } from "../models/NoteModel";
 import type { NoteUpdateModel } from "../models/NoteUpdateModel";
 import type { NoteViewModel } from "../models/NoteViewModel";
-import type { ShareLinkModel } from "../models/ShareLinkModel";
 import type { CancelablePromise } from "../core/CancelablePromise";
 import type { BaseHttpRequest } from "../core/BaseHttpRequest";
 export class NotesService {
@@ -120,26 +119,6 @@ export class NotesService {
     return this.httpRequest.request({
       method: "PUT",
       url: "/api/note/{note_id}/default",
-      path: {
-        note_id: noteId,
-      },
-      errors: {
-        422: `Validation Error`,
-      },
-    });
-  }
-  /**
-   * Share Note
-   * Makes a link anyone can view the note with, until it expires. A link to
-   * "default" stays on the note that is the default now.
-   * @param noteId
-   * @returns ShareLinkModel Successful Response
-   * @throws ApiError
-   */
-  public shareNote(noteId: string): CancelablePromise<ShareLinkModel> {
-    return this.httpRequest.request({
-      method: "POST",
-      url: "/api/note/{note_id}/share",
       path: {
         note_id: noteId,
       },

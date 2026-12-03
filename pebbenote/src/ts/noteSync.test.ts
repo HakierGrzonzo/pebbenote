@@ -6,6 +6,7 @@ import {
   ActionModel,
   ActionStatus,
   ApiError,
+  NoteAccess,
   NoteModel,
   NoteUpdateModel,
   NoteViewModel,
@@ -44,8 +45,9 @@ function action(noteId: string, status: ActionStatus): ActionModel {
 }
 
 function toModel(note: NoteViewModel): NoteModel {
-  const { note_id, content, title, is_default, updated_at, version } = note;
-  return { note_id, content, title, is_default, updated_at, version };
+  const { note_id, content, title, is_default, updated_at, version, access } =
+    note;
+  return { note_id, content, title, is_default, updated_at, version, access };
 }
 
 // An in-memory backend and watch. The encoded note is just its content, under
@@ -64,6 +66,7 @@ class Fake {
       content,
       title: content.split("\n")[0],
       version,
+      access: NoteAccess.OWNER,
       is_default: this.notes.length === 0,
       updated_at: new Date().toISOString(),
       actions: [],

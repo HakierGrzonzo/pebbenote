@@ -144,8 +144,12 @@ configPebble.addEventListener("configmessage", async (e) => {
       },
       beginSignIn,
       listNotes: async () => {
-        const api = makeClient().notes;
-        return addShareUrls(await api.listNotes(), api, getBaseUrl());
+        const client = makeClient();
+        return addShareUrls(
+          await client.notes.listNotes(),
+          client.sharing,
+          getBaseUrl(),
+        );
       },
       applyChanges: (result) => applyNoteChanges(makeClient().notes, result),
       blocked: missingPermissions,

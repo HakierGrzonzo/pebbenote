@@ -8,11 +8,13 @@ import { XHRHttpRequest } from "./core/XHRHttpRequest";
 import { ActionsService } from "./services/ActionsService";
 import { InstructionsService } from "./services/InstructionsService";
 import { NotesService } from "./services/NotesService";
+import { SharingService } from "./services/SharingService";
 type HttpRequestConstructor = new (config: OpenAPIConfig) => BaseHttpRequest;
 export class AppClient {
   public readonly actions: ActionsService;
   public readonly instructions: InstructionsService;
   public readonly notes: NotesService;
+  public readonly sharing: SharingService;
   public readonly request: BaseHttpRequest;
   constructor(
     config?: Partial<OpenAPIConfig>,
@@ -32,5 +34,6 @@ export class AppClient {
     this.actions = new ActionsService(this.request);
     this.instructions = new InstructionsService(this.request);
     this.notes = new NotesService(this.request);
+    this.sharing = new SharingService(this.request);
   }
 }
