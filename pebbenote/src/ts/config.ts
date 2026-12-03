@@ -20,17 +20,7 @@ export function setBaseUrl(url: string) {
   }
 }
 
-export type ConfigNote = {
-  note_id: string;
-  title: string;
-  is_default: boolean;
-};
-
+// What the config page saves, the notes are managed in the web app
 export type ConfigResult = {
   backendUrl: string;
-  newNotes: string[];
-  // existing notes to delete
-  deletedIds: string[];
-  // an existing note id, "new:<index>" for a pending note, or null for no change
-  defaultId: string | null;
 };

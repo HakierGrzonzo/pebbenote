@@ -20,6 +20,7 @@ USERNAME="${SCREENSHOT_USER:-dev}"
 PASSWORD="${SCREENSHOT_PASSWORD:-devpassword}"
 WAIT="${SCREENSHOT_WAIT:-8}"
 API="http://localhost:8000"
+ISSUER=$(jq -r .dev.issuer "$APP_DIR/environments.json")
 OUT="$APP_DIR/screenshots"
 
 # Same text as DEFAULT_NOTE_TEXT in be/pebbenote/notes/repository.py
@@ -106,33 +107,35 @@ open_config() {
   fi
   # pebble's page only redirects to the config page pypkjs serves, with a
   # return_to url that pebble waits on until the page is closed
-  local page_url close_url state sign_in_url
+  local page_url close_url state sign_in_code
   page_url=$(grep -oE 'URL=[^"]*' "$page" | cut -d= -f2-)
   close_url=$(jq -rn --arg u "$page_url" \
     '$u | capture("return_to=(?<r>[^&]*)").r | gsub("%3A"; ":") | gsub("%2F"; "/") | gsub("%3F"; "?")')
   # What the page asks the app for when it opens
   if ! state=$(node "$APP_DIR/scripts/config-message.mjs" "${page_url%%\?*}" \
     '{"type":"load"}') ||
-    ! jq -e '.notes != null or .signInUrl != null' <<<"$state" >/dev/null; then
-    echo "The $platform app has neither notes nor a sign in: ${state:-no answer}" >&2
+    ! jq -e '.webUrl != null' <<<"$state" >/dev/null; then
+    echo "The $platform app has neither a session nor a sign in: ${state:-no answer}" >&2
     curl -sf "$close_url" >/dev/null || true
     wait "$config_pid" || true
     config_pid=""
     return 1
   fi
-  sign_in_url=$(jq -r '.signInUrl // empty' <<<"$state")
-  if [ -n "$sign_in_url" ]; then
-    "$REPO/keycloak/approve-device.sh" "$sign_in_url" "$USERNAME" "$PASSWORD"
+  # The page links to approving it in the web app, which leads to this page
+  sign_in_code=$(jq -r '.signInCode // empty' <<<"$state")
+  if [ -n "$sign_in_code" ]; then
+    "$REPO/keycloak/approve-device.sh" "$ISSUER/device?user_code=$sign_in_code" \
+      "$USERNAME" "$PASSWORD"
   fi
   # Closing without a response keeps the settings, pebble then exits
   curl -sf "$close_url" >/dev/null
   wait "$config_pid"
   config_pid=""
-  [ -z "$sign_in_url" ]
+  [ -z "$sign_in_code" ]
 }
 
 # The app polls Keycloak every few seconds for the approved sign-in, and a
-# restart before that loses it, so wait until the config page shows notes
+# restart before that loses it, so wait until the config page has a session
 sign_in() {
   for _ in 1 2 3; do
     if open_config "$1"; then

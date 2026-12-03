@@ -1,5 +1,5 @@
 #!/bin/bash
-# Approves an OAuth2 device sign-in (the watchapp's "Sign in" link) as a user,
+# Approves an OAuth2 device sign-in (the code the watchapp asks to approve) as a user,
 # by logging in to the Keycloak pages with curl instead of a browser.
 #
 # Local development only: it scrapes the default Keycloak login theme.

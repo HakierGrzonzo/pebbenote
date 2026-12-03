@@ -12,7 +12,6 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const keys = require("message_keys") as Record<string, number>;
 
-import { applyNoteChanges } from "./noteChanges";
 import { NoteSync } from "./noteSync";
 import { PermissionWatcher, blockedPermissions } from "./permissions";
 import { DEFAULT_BASE, getBaseUrl, getStoredUrl, setBaseUrl } from "./config";
@@ -82,7 +81,7 @@ const sync = new NoteSync({
 // A sign in the user hasn't finished yet, reopening the page shows the same one
 let pendingSignIn: Promise<string | null> | null = null;
 
-// Returns the url the user has to open to approve this device
+// Returns the code the user has to approve for this device
 function beginSignIn(): Promise<string | null> {
   pendingSignIn ??= startSignIn();
   return pendingSignIn;
@@ -94,7 +93,7 @@ async function startSignIn(): Promise<string | null> {
   try {
     const flow = await startDeviceFlow();
     waitForSignIn(flow);
-    return flow.verification_uri_complete;
+    return flow.user_code;
   } catch (e) {
     console.error("Failed to start sign in", String(e));
     pendingSignIn = null;
@@ -134,6 +133,7 @@ configPebble.addEventListener("configmessage", async (e) => {
     await handleConfigMessage(e.data, {
       defaultUrl: DEFAULT_BASE,
       getStoredUrl,
+      getBaseUrl,
       setBaseUrl,
       isSignedIn,
       signOut,
@@ -142,11 +142,7 @@ configPebble.addEventListener("configmessage", async (e) => {
         return isAuthError(error);
       },
       beginSignIn,
-      listNotes: async () =>
-        (await makeClient().notes.listNotes()).map(
-          ({ note_id, title, is_default }) => ({ note_id, title, is_default }),
-        ),
-      applyChanges: (result) => applyNoteChanges(makeClient().notes, result),
+      checkSession: () => makeClient().notes.listNotes(),
       blocked: missingPermissions,
       refresh: () => sync.refresh(),
     }),
