@@ -28,6 +28,9 @@ async_engine = create_async_engine(app_url, echo=settings.POSTGRES_LOG_QUERIES)
 async_session = async_sessionmaker(async_engine, expire_on_commit=True)
 
 SET_USER = text("SELECT set_config('pebbenote.user', :user, true)")
+# The token of the share link a request came with, row level security shows
+# the note of a live link with it
+SET_SHARE_TOKEN = text("SELECT set_config('pebbenote.share_token', :token, true)")
 
 
 @event.listens_for(Session, "after_begin")
@@ -38,6 +41,8 @@ def _set_user(
     # each one: a route or task may commit and keep using the session
     if (user := session.info.get("user")) is not None:
         connection.execute(SET_USER, {"user": user})
+    if (token := session.info.get("share_token")) is not None:
+        connection.execute(SET_SHARE_TOKEN, {"token": token})
 
 
 async def get_db(user: CurrentUser) -> AsyncGenerator[AsyncSession, Any]:
@@ -74,6 +79,18 @@ async def as_user(session: AsyncSession, user: str):
     finally:
         session.info["user"] = previous
         await session.execute(SET_USER, {"user": previous or ""})
+
+
+@asynccontextmanager
+async def with_share_token(session: AsyncSession, token: str):
+    """Lets the session see what the share link with the token gives access to"""
+    session.info["share_token"] = token
+    await session.execute(SET_SHARE_TOKEN, {"token": token})
+    try:
+        yield
+    finally:
+        session.info.pop("share_token", None)
+        await session.execute(SET_SHARE_TOKEN, {"token": ""})
 
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
