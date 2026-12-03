@@ -1,39 +1,39 @@
 // Types only: config.ts needs the generated env.ts, which tests run without
-import type { ConfigNote, ConfigResult } from "./config";
+import type { ConfigResult } from "./config";
 
 // What the config page (src/config.html) shows
 export type ConfigState = {
   // Empty when the default is used
   backendUrl: string;
   defaultUrl: string;
-  // Also when the notes can't be loaded
+  // Also when the backend can't be reached
   signedIn: boolean;
-  // null when they can't be loaded
-  notes: ConfigNote[] | null;
-  // Set when the user has to sign in
-  signInUrl: string | null;
+  // The code of the device sign in, when the user has to sign in
+  signInCode: string | null;
+  // The web app, where the user approves signInCode or manages the notes.
+  // null when the backend or the sign in can't be reached.
+  webUrl: string | null;
   // Permissions the user has to allow
   blocked: string[];
 };
 
-export type ConfigReply =
-  | ConfigState
-  | { ok: true }
-  // unchanged: nothing was saved, so the same changes can be sent again
-  | { error: string; unchanged?: true };
+export type ConfigReply = ConfigState | { ok: true } | { error: string };
 
 export interface ConfigMessagesDeps {
   defaultUrl: string;
   getStoredUrl(): string;
+  // The stored or the default url, without a trailing slash
+  getBaseUrl(): string;
   setBaseUrl(url: string): void;
   isSignedIn(): boolean;
   signOut(): void;
   // Whether the error means signing in again, signing out if it does
   handleAuthError(e: unknown): boolean;
-  // The url to sign in at, null when it can't be started
+  // The user code to approve, null when the sign in can't be started
   beginSignIn(): Promise<string | null>;
-  listNotes(): Promise<ConfigNote[]>;
-  applyChanges(result: ConfigResult): Promise<void>;
+  // A request with the session: checks it, and makes the phone ask for the
+  // network permissions
+  checkSession(): Promise<unknown>;
   blocked(): Promise<string[]>;
   // Updates the watch
   refresh(): unknown;
@@ -46,25 +46,33 @@ function isValidUrl(url: string) {
 }
 
 async function load(deps: ConfigMessagesDeps): Promise<ConfigState> {
-  let notes: ConfigNote[] | null = null;
-  let signInUrl: string | null = null;
+  let reachable = false;
+  let signInCode: string | null = null;
   if (deps.isSignedIn()) {
     try {
-      notes = await deps.listNotes();
+      await deps.checkSession();
+      reachable = true;
     } catch (e) {
-      console.error("Failed to list notes", String(e));
-      if (deps.handleAuthError(e)) signInUrl = await deps.beginSignIn();
+      console.error("Failed to check the session", String(e));
+      if (deps.handleAuthError(e)) signInCode = await deps.beginSignIn();
     }
   } else {
-    signInUrl = await deps.beginSignIn();
+    signInCode = await deps.beginSignIn();
+  }
+  const base = deps.getBaseUrl();
+  let webUrl: string | null = null;
+  if (signInCode !== null) {
+    webUrl = `${base}/watch?user_code=${encodeURIComponent(signInCode)}`;
+  } else if (reachable) {
+    webUrl = `${base}/`;
   }
   return {
     backendUrl: deps.getStoredUrl(),
     defaultUrl: deps.defaultUrl,
     // After the requests, a rejected session signs out
     signedIn: deps.isSignedIn(),
-    notes,
-    signInUrl,
+    signInCode,
+    webUrl,
     // After the requests, those are what makes the phone ask the user
     blocked: await deps.blocked(),
   };
@@ -76,20 +84,11 @@ async function save(
 ): Promise<ConfigReply> {
   const { backendUrl } = result;
   if (backendUrl && !isValidUrl(backendUrl)) {
-    return {
-      error: "The backend URL has to start with https://",
-      unchanged: true,
-    };
+    return { error: "The backend URL has to start with https://" };
   }
   deps.setBaseUrl(backendUrl || "");
-  // No await in try/finally: pkts compiles it to calls of missing helpers
-  const error = await deps.applyChanges(result).then(
-    () => null,
-    (e: unknown) => e ?? new Error("Unknown error"),
-  );
   // Not awaited, the page waits for the reply
   deps.refresh();
-  if (error !== null) throw error;
   return { ok: true };
 }
 

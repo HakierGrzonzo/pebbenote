@@ -13,7 +13,8 @@ A simple, ollama powered note taking app for the pebble smartwatch!
     - Written in C, TS and uses a generated OpenAPI client!
 - A Vue web frontend (only the Keycloak sign in so far)
 
-Sign in and manage your notes from the app's settings page in the Pebble phone app.
+Sign in from the app's settings page in the Pebble phone app: it links to the web
+app, where you approve the watch and manage and share your notes.
 
 App store listing images (icons, banner) live in `pebbenote/store-assets/`.
 
@@ -93,6 +94,10 @@ It has no access to the backend, it sends messages to the app's phone side
 (`src/ts/configMessages.ts`). `pebble emu-app-config` opens it in the emulator. It
 needs a Pebble app with config pages: they are on for everyone since 2.0.0, and were
 part of an opt-in preview in 1.16 to 1.18. Older ones can't open the settings.
+The page only has the backend URL and signing in and out. Notes are managed in the
+web app: the page links to it on the backend URL, to `/watch?user_code=...` for
+approving the device sign-in, which sends the user on to Keycloak's device page.
+In dev the backend redirects `/watch` to the frontend dev server.
 
 `pebbenote/scripts/screenshots.sh [platform...]` retakes the screenshots in
 `pebbenote/screenshots/` on the emulators, signed in to the local stack as `dev`.

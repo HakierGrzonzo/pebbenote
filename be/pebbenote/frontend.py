@@ -1,10 +1,13 @@
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.types import Scope
+
+from .config import settings
 
 # Vite puts a hash of the content in these names
 IMMUTABLE = "public, max-age=31536000, immutable"
@@ -38,3 +41,17 @@ class SPAStaticFiles(StaticFiles):
 
 def mount_frontend(app: FastAPI, directory: Path) -> None:
     app.mount("/", SPAStaticFiles(directory=directory, html=True), name="frontend")
+
+
+# Without the built frontend (in dev), the links the watch opens on the backend
+# go to the frontend's dev server
+watch_redirect_router = APIRouter(include_in_schema=False)
+
+
+@watch_redirect_router.get("/watch")
+def redirect_watch_to_frontend(request: Request) -> RedirectResponse:
+    query = request.url.query
+    return RedirectResponse(
+        f"{settings.FRONTEND_URL}/watch" + (f"?{query}" if query else ""),
+        headers={"Cache-Control": "no-store"},
+    )

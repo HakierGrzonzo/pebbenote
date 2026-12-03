@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 
-// With `to` it is a link that looks like the button
-const { to } = defineProps<{ to?: RouteLocationRaw }>()
+// With `to` it is a link that looks like the button, with `href` one that
+// leaves the app
+const { to, href } = defineProps<{ to?: RouteLocationRaw; href?: string }>()
 </script>
 
 <template>
   <RouterLink v-if="to !== undefined" class="fancyButton" :to="to"><slot /></RouterLink>
+  <a v-else-if="href !== undefined" class="fancyButton" :href="href"><slot /></a>
   <button v-else type="button" class="fancyButton"><slot /></button>
 </template>
 

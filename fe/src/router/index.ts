@@ -9,6 +9,7 @@ import NoteEditView from '@/views/NoteEditView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 import SharedNoteView from '@/views/SharedNoteView.vue'
 import JoinNoteView from '@/views/JoinNoteView.vue'
+import WatchSignInView from '@/views/WatchSignInView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -50,6 +51,8 @@ export function createAppRouter(history: RouterHistory) {
             component: JoinNoteView,
             props: true,
           },
+          // From the watch settings, with the code of its sign in
+          { path: 'watch', name: 'watch', component: WatchSignInView },
           { path: ':pathMatch(.*)*', name: 'not-found', component: NotFoundView },
         ],
       },
