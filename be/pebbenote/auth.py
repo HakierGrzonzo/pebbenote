@@ -31,6 +31,22 @@ def get_jwk_client() -> PyJWKClient:
     )
 
 
+def verify_token(token: str, jwk_client: PyJWKClient) -> dict[str, Any]:
+    """
+    The claims of a Keycloak access token. Raises jwt.PyJWTError when it is
+    not valid. For tokens that don't come in a header, like on a WebSocket.
+    """
+    signing_key = jwk_client.get_signing_key_from_jwt(token)
+    return jwt.decode(
+        token,
+        signing_key.key,
+        algorithms=["RS256"],
+        issuer=settings.OIDC_ISSUER,
+        audience=settings.OIDC_AUDIENCE,
+        options={"require": ["exp", "iss", "aud", "sub"]},
+    )
+
+
 async def get_current_claims(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     jwk_client: Annotated[PyJWKClient, Depends(get_jwk_client)],
@@ -40,15 +56,7 @@ async def get_current_claims(
         raise _unauthorized()
 
     try:
-        signing_key = jwk_client.get_signing_key_from_jwt(credentials.credentials)
-        return jwt.decode(
-            credentials.credentials,
-            signing_key.key,
-            algorithms=["RS256"],
-            issuer=settings.OIDC_ISSUER,
-            audience=settings.OIDC_AUDIENCE,
-            options={"require": ["exp", "iss", "aud", "sub"]},
-        )
+        return verify_token(credentials.credentials, jwk_client)
     except jwt.PyJWTError:
         logger.exception("Failed to verify token")
         raise _unauthorized()
