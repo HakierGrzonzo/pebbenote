@@ -4,13 +4,21 @@
 # that keycloak/tofu.sh changes it in place instead of creating it. Run it once
 # per environment, then check keycloak/tofu.sh <env> plan.
 #
-# Same environment variables as keycloak/tofu.sh.
+# Same keycloak/.env.<env> file as keycloak/tofu.sh.
 #
 # Usage: keycloak/tofu-import.sh <dev|prod>
 
 set -euo pipefail
 
 ENV="${1:?usage: $0 <dev|prod>}"
+
+ENV_FILE="$(dirname "${BASH_SOURCE[0]}")/.env.$ENV"
+if [ -f "$ENV_FILE" ]; then
+  set -a
+  # shellcheck source=/dev/null
+  . "$ENV_FILE"
+  set +a
+fi
 
 KEYCLOAK_URL="${KEYCLOAK_URL:-http://localhost:8080}"
 REALM=pebbenote

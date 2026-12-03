@@ -2,13 +2,14 @@
 # Runs OpenTofu on the Keycloak realm config in keycloak/tofu, for the given
 # environment: its own workspace (local state) and <env>.tfvars.
 #
-# The defaults are for the local Keycloak from docker-compose.yml. For another
-# one set KEYCLOAK_URL, KC_ADMIN and KC_ADMIN_PASSWORD.
+# Settings and secrets come from keycloak/.env.<env> (see
+# keycloak/.env.prod.example): KEYCLOAK_URL, KC_ADMIN and KC_ADMIN_PASSWORD,
+# which default to the local Keycloak from docker-compose.yml, and TF_VAR_*
+# values of the variables kept out of the repo (the SMTP login and addresses).
 #
 # Usage: keycloak/tofu.sh <dev|prod> <tofu command> [args...]
 #   keycloak/tofu.sh dev apply
-#   KEYCLOAK_URL=https://auth.example.com KC_ADMIN=... KC_ADMIN_PASSWORD=... \
-#     keycloak/tofu.sh prod plan
+#   keycloak/tofu.sh prod plan
 
 set -euo pipefail
 
@@ -16,10 +17,19 @@ ENV="${1:?usage: $0 <dev|prod> <tofu command> [args...]}"
 COMMAND="${2:?usage: $0 <dev|prod> <tofu command> [args...]}"
 shift 2
 
-DIR="$(dirname "${BASH_SOURCE[0]}")/tofu"
+KEYCLOAK_DIR="$(dirname "${BASH_SOURCE[0]}")"
+DIR="$KEYCLOAK_DIR/tofu"
+ENV_FILE="$KEYCLOAK_DIR/.env.$ENV"
 if [ ! -f "$DIR/$ENV.tfvars" ]; then
   echo "No $DIR/$ENV.tfvars" >&2
   exit 1
+fi
+
+if [ -f "$ENV_FILE" ]; then
+  set -a
+  # shellcheck source=/dev/null
+  . "$ENV_FILE"
+  set +a
 fi
 
 export KEYCLOAK_URL="${KEYCLOAK_URL:-http://localhost:8080}"

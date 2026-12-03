@@ -23,4 +23,24 @@ resource "keycloak_realm" "pebbenote" {
     user_verification_requirement = "required"
     discoverable_credential       = "required"
   }
+
+  # Display names from smtp in <env>.tfvars, the server, login and addresses
+  # from TF_VAR_smtp_* in keycloak/.env.<env>. Bump smtp_password_version
+  # after changing the password
+  smtp_server {
+    host                  = var.smtp_host
+    port                  = var.smtp_port
+    ssl                   = var.smtp_ssl
+    starttls              = var.smtp_starttls
+    allow_utf8            = var.smtp.allow_utf8
+    from                  = var.smtp_from
+    from_display_name     = var.smtp.from_display_name
+    reply_to              = var.smtp_reply_to
+    reply_to_display_name = var.smtp.reply_to_display_name
+    auth {
+      username            = var.smtp_username
+      password_wo         = var.smtp_password
+      password_wo_version = var.smtp_password_version
+    }
+  }
 }

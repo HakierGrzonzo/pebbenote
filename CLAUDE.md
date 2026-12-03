@@ -113,7 +113,9 @@ migrations are manual:
 `docker compose exec be poetry run alembic upgrade head`.
 
 The Keycloak realm is OpenTofu config in `keycloak/tofu/`: apply changes with
-`keycloak/tofu.sh dev apply` (local state per workspace, `dev` and `prod`),
+`keycloak/tofu.sh dev apply` (local state per workspace, `dev` and `prod`,
+settings and the `TF_VAR_smtp_*` mail server, login and addresses from `keycloak/.env.<env>`, see
+`keycloak/.env.prod.example`),
 and check `keycloak/tofu.sh dev plan` shows no changes after. Keep only the
 real clients there, `get-token.sh` makes the `pebbenote-dev` client itself.
 

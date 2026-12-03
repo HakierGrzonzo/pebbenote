@@ -45,9 +45,12 @@ docker compose up --build --watch
 Then, run the migrations via `docker compose exec be poetry run alembic upgrade head`
 
 The `pebbenote` Keycloak realm and its clients are defined with OpenTofu in
-`keycloak/tofu/`. Create or update the realm with `keycloak/tofu.sh dev apply`
-(needs [OpenTofu](https://opentofu.org), state stays in a local `dev`
-workspace). After changing `keycloak/tofu/`, run it again. A realm imported
+`keycloak/tofu/`. It reads its settings and secrets from `keycloak/.env.dev`:
+copy `keycloak/.env.prod.example` there and set the `TF_VAR_smtp_*` server,
+login and addresses. The Keycloak lines
+can be dropped for the local one. Create or update the realm with
+`keycloak/tofu.sh dev apply` (needs [OpenTofu](https://opentofu.org), state
+stays in a local `dev` workspace). After changing `keycloak/tofu/`, run it again. A realm imported
 from the old `pebbenote-realm.json` must be adopted once with
 `keycloak/tofu-import.sh dev` before that.
 
@@ -118,12 +121,13 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 docker compose -f docker-compose.prod.yml --env-file .env.prod exec be poetry run alembic upgrade head
 ```
 
-The Keycloak realm is applied with OpenTofu and the admin login of that
-Keycloak. A realm imported from the old `pebbenote-realm.json` is adopted once
-with `keycloak/tofu-import.sh prod`. Check the plan before applying:
+The Keycloak realm is applied with OpenTofu, with the URL and admin login of
+that Keycloak and the SMTP server, login and addresses from `keycloak/.env.prod`. A realm imported
+from the old `pebbenote-realm.json` is adopted once with
+`keycloak/tofu-import.sh prod`. Check the plan before applying:
 
 ```bash
-export KEYCLOAK_URL=https://auth.example.com KC_ADMIN=... KC_ADMIN_PASSWORD=...
+cp keycloak/.env.prod.example keycloak/.env.prod   # then fill in the values
 keycloak/tofu-import.sh prod   # only once, for an existing realm
 keycloak/tofu.sh prod plan
 keycloak/tofu.sh prod apply
@@ -132,6 +136,11 @@ keycloak/tofu.sh prod apply
 The state is a local file (`keycloak/tofu/terraform.tfstate.d/prod/`), only on
 the machine that ran it, so back it up. Without it, adopt the realm again with
 `tofu-import.sh`.
+
+The SMTP password is write-only, it is not in the state and a changed one
+doesn't show up in the plan: bump `smtp_password_version` in
+`keycloak/tofu/variables.tf` (or pass `-var smtp_password_version=...`) to
+send it to Keycloak.
 
 The backend connects as `pebbenote_app`, a role the migrations create with
 `POSTGRES_APP_PASSWORD` from the env file. Row level security limits it to
