@@ -76,4 +76,5 @@ class ApplyActionTestCase(IsolatedAsyncioTestCase):
         response = await self.post()
 
         self.assertEqual(response.status_code, 202, response.text)
+        self.session.commit.assert_awaited_once()
         self.kiq.assert_not_awaited()
