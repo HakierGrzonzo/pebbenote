@@ -22,13 +22,16 @@ resource "keycloak_openid_client" "web" {
   realm_id    = keycloak_realm.pebbenote.id
   client_id   = "pebbenote-web"
   access_type = "PUBLIC"
+  # The account console's link back to the app shows it
+  name = "PebbeNote"
 
   standard_flow_enabled        = true
   implicit_flow_enabled        = false
   direct_access_grants_enabled = false
   pkce_code_challenge_method   = "S256"
 
-  valid_redirect_uris             = [for url in var.web_urls : "${url}/auth/callback"]
+  # The root is where the account console's link back to the app leads
+  valid_redirect_uris             = flatten([for url in var.web_urls : ["${url}/auth/callback", "${url}/"]])
   valid_post_logout_redirect_uris = [for url in var.web_urls : "${url}/signed-out"]
   web_origins                     = var.web_urls
 
@@ -42,12 +45,39 @@ resource "keycloak_client_scope_assignments" "web" {
   optional_scopes = []
 }
 
+# Keycloak's own account console, where users edit their profile. The realm
+# has none of Keycloak's default client scopes, so its mappers are below.
+data "keycloak_openid_client" "account_console" {
+  realm_id  = keycloak_realm.pebbenote.id
+  client_id = "account-console"
+}
+
+# The account API checks the token's roles for the "account" client, the
+# console's "audience resolve" mapper also needs them for the audience
+resource "keycloak_generic_protocol_mapper" "account_console_client_roles" {
+  realm_id        = keycloak_realm.pebbenote.id
+  client_id       = data.keycloak_openid_client.account_console.id
+  name            = "client roles"
+  protocol        = "openid-connect"
+  protocol_mapper = "oidc-usermodel-client-role-mapper"
+  config = {
+    "claim.name"                = "resource_access.$${client_id}.roles"
+    "jsonType.label"            = "String"
+    "multivalued"               = "true"
+    "access.token.claim"        = "true"
+    "id.token.claim"            = "false"
+    "userinfo.token.claim"      = "false"
+    "introspection.token.claim" = "true"
+  }
+}
+
 # The clients don't get the "basic" scope, so the sub claim, which the backend
-# identifies users by, has its own mapper on each
+# and the account API identify users by, has its own mapper on each
 resource "keycloak_generic_protocol_mapper" "sub" {
   for_each = {
-    watch = keycloak_openid_client.watch.id
-    web   = keycloak_openid_client.web.id
+    watch           = keycloak_openid_client.watch.id
+    web             = keycloak_openid_client.web.id
+    account_console = data.keycloak_openid_client.account_console.id
   }
 
   realm_id        = keycloak_realm.pebbenote.id
