@@ -100,6 +100,20 @@ describe('NoteEditor', () => {
     expect(view.state.doc.toString()).toBe('- milk')
 
     await wrapper.setProps({ readonly: false })
-    expect(view.state.readOnly).toBe(false)
+    expect(wrapper.get('.cm-content').attributes('contenteditable')).toBe('true')
+    press(view, 'Enter')
+    expect(view.state.doc.toString()).toBe('- milk\n- ')
+  })
+
+  it('does not undo across a text set from outside', async () => {
+    const { wrapper, view } = open('- milk|')
+    view.dispatch(view.state.replaceSelection(', eggs'))
+    await wrapper.setProps({ modelValue: '- egg, bread' })
+    press(view, 'z', { ctrlKey: true })
+    expect(view.state.doc.toString()).toBe('- egg, bread')
+
+    view.dispatch(view.state.replaceSelection('s'))
+    press(view, 'z', { ctrlKey: true })
+    expect(view.state.doc.toString()).toBe('- egg, bread')
   })
 })

@@ -2,14 +2,7 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { defaultHighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language'
-import {
-  Annotation,
-  Compartment,
-  EditorState,
-  Prec,
-  Transaction,
-  type StateCommand,
-} from '@codemirror/state'
+import { Compartment, EditorState, Prec, type StateCommand } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 
@@ -18,8 +11,6 @@ import { onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 const { readonly = false } = defineProps<{ readonly?: boolean }>()
 const content = defineModel<string>({ required: true })
 
-// Marks a text set from outside, which isn't sent back
-const external = Annotation.define<boolean>()
 const editable = new Compartment()
 const parent = useTemplateRef('parent')
 let view: EditorView | null = null
@@ -30,7 +21,7 @@ let view: EditorView | null = null
 function outdentAtMarker(onlyEmpty: boolean): StateCommand {
   return ({ state, dispatch }) => {
     const { empty, head } = state.selection.main
-    if (!empty) return false
+    if (!empty || state.readOnly) return false
     const line = state.doc.lineAt(head)
     const marker = /^( *)- /.exec(line.text)
     if (marker === null || head !== line.from + marker[0].length) return false
@@ -52,60 +43,58 @@ function editableBy(readonly: boolean) {
   return [EditorState.readOnly.of(readonly), EditorView.editable.of(!readonly)]
 }
 
-// Some commands, like the list Enter, don't check read only themselves
+// insertNewlineContinueMarkup, the markdown Enter, doesn't check read only
 const keepReadOnly = EditorState.transactionFilter.of((tr) =>
-  tr.docChanged && tr.startState.readOnly && !tr.annotation(external) ? [] : tr,
+  tr.docChanged && tr.startState.readOnly ? [] : tr,
 )
 
-onMounted(() => {
-  view = new EditorView({
-    parent: parent.value!,
-    state: EditorState.create({
-      doc: content.value,
-      extensions: [
-        Prec.high(
-          keymap.of([
-            { key: 'Enter', run: outdentAtMarker(true) },
-            { key: 'Backspace', run: outdentAtMarker(false) },
-          ]),
-        ),
-        // Its keymap goes before the default one: Enter continues the list
-        markdown(),
-        indentUnit.of('    '),
-        EditorState.tabSize.of(4),
-        history(),
-        keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
-        syntaxHighlighting(defaultHighlightStyle),
-        EditorView.lineWrapping,
-        editable.of(editableBy(readonly)),
-        keepReadOnly,
-        EditorView.updateListener.of((update) => {
-          if (!update.docChanged) return
-          if (update.transactions.some((tr) => tr.annotation(external))) return
-          content.value = update.state.doc.toString()
-        }),
-        EditorView.theme({
-          '&': {
-            minHeight: '400px',
-            backgroundColor: 'var(--background)',
-            color: 'var(--foreground)',
-          },
-          '&.cm-focused': { outline: 'none' },
-          '.cm-content': { caretColor: 'var(--foreground)', fontFamily: 'monospace' },
-        }),
-      ],
-    }),
+function stateOf(doc: string, cursor = 0) {
+  return EditorState.create({
+    doc,
+    selection: { anchor: Math.min(cursor, doc.length) },
+    extensions: [
+      Prec.high(
+        keymap.of([
+          { key: 'Enter', run: outdentAtMarker(true) },
+          { key: 'Backspace', run: outdentAtMarker(false) },
+        ]),
+      ),
+      // Its keymap goes before the default one: Enter continues the list
+      markdown(),
+      indentUnit.of('    '),
+      EditorState.tabSize.of(4),
+      history(),
+      keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
+      syntaxHighlighting(defaultHighlightStyle),
+      EditorView.lineWrapping,
+      editable.of(editableBy(readonly)),
+      keepReadOnly,
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) content.value = update.state.doc.toString()
+      }),
+      EditorView.theme({
+        '&': {
+          minHeight: '400px',
+          backgroundColor: 'var(--background)',
+          color: 'var(--foreground)',
+        },
+        '&.cm-focused': { outline: 'none' },
+        '.cm-content': { caretColor: 'var(--foreground)', fontFamily: 'monospace' },
+      }),
+    ],
   })
+}
+
+onMounted(() => {
+  view = new EditorView({ parent: parent.value!, state: stateOf(content.value) })
 })
 
+// A text from outside (a reload, "Load theirs", another note) starts over:
+// undo steps from before it would land in the wrong places of the new text.
+// Setting the state sends no update, so it isn't sent back.
 watch(content, (text) => {
   if (view === null || text === view.state.doc.toString()) return
-  const head = Math.min(view.state.selection.main.head, text.length)
-  view.dispatch({
-    changes: { from: 0, to: view.state.doc.length, insert: text },
-    selection: { anchor: head },
-    annotations: [external.of(true), Transaction.addToHistory.of(false)],
-  })
+  view.setState(stateOf(text, view.state.selection.main.head))
 })
 
 watch(
