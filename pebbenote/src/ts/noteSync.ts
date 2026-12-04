@@ -42,7 +42,8 @@ export interface NoteSyncDeps {
   sleep?(ms: number): Promise<unknown>;
 }
 
-// The backend answers 202 when the LLM takes too long, matching its Retry-After
+// The backend answers 202 when the LLM takes too long, matching its Retry-After.
+// A change of the note wakes the poller sooner.
 const POLL_INTERVAL_MS = 2000;
 // Without any change of the note for this long the AI is considered stuck
 const POLL_TIMEOUT_MS = 3 * 60 * 1000;
@@ -73,7 +74,8 @@ export function isAccepted(
 type Shown = { noteId: string | null; version: number; content: string };
 
 // Keeps the watch showing the default note: loads it, applies dictations and
-// line deletes to it, switches to other notes and polls while the AI works
+// line deletes to it, switches to other notes, polls while the AI works and
+// follows changes made elsewhere
 export class NoteSync {
   // The note the watch shows. Responses can arrive out of order, an older
   // version of the note must not replace a newer one.
@@ -84,6 +86,10 @@ export class NoteSync {
   // order they were spoken
   private dictations: Promise<void> = Promise.resolve();
   private readonly sleep: (ms: number) => Promise<unknown>;
+  // Ends the poll interval early
+  private wakePoller: (() => void) | null = null;
+  // Counts the loads of the default note, only the latest one is shown
+  private loads = 0;
 
   constructor(private readonly deps: NoteSyncDeps) {
     this.sleep =
@@ -92,7 +98,8 @@ export class NoteSync {
 
   async refresh() {
     try {
-      const note = await this.deps.api().notes.getNoteById("default");
+      const note = await this.loadDefault();
+      if (note === null) return;
       const pending = isPending(note);
       this.sendNote(note, { Processing: pending ? 1 : 0 }, true);
       // Actions dictated before the app was closed
@@ -101,6 +108,49 @@ export class NoteSync {
       console.error("Failed to fetch note", String(e));
       this.deps.onFailure(e);
     }
+  }
+
+  // The text of a note changed to version somewhere else, like the web app
+  // or the AI. Versions the watch has, like after its own edits, are skipped.
+  noteChanged(noteId: string, version: number) {
+    if (noteId === this.shown.noteId && version > this.shown.version) {
+      return this.update();
+    }
+  }
+
+  // Changes may have been missed
+  resync() {
+    return this.update();
+  }
+
+  // Shows the default note if it is newer than what the watch has
+  private async update() {
+    let note;
+    try {
+      note = await this.loadDefault();
+    } catch (e) {
+      console.error("Failed to fetch the changed note", String(e));
+      this.deps.onFailure(e);
+      return;
+    }
+    if (note === null) return;
+    if (note.note_id === this.polling) {
+      // The poller reports on the actions, with the banner and the vibe
+      this.wakePoller?.();
+      return;
+    }
+    const pending = isPending(note);
+    this.sendNote(note, { Processing: pending ? 1 : 0 });
+    // Dictated somewhere else
+    if (pending) this.pollWhilePending(note.note_id, note.last_modified);
+  }
+
+  // The default note, or null when a later load started meanwhile: a switch
+  // may have answered with another note already
+  private async loadDefault(): Promise<NoteViewModel | null> {
+    const load = ++this.loads;
+    const note = await this.deps.api().notes.getNoteById("default");
+    return load === this.loads ? note : null;
   }
 
   // Makes the note step places after the shown one the default and shows it,
@@ -223,7 +273,7 @@ export class NoteSync {
     let deadline = Date.now() + POLL_TIMEOUT_MS;
 
     while (Date.now() < deadline) {
-      await this.sleep(POLL_INTERVAL_MS);
+      await this.pollInterval();
       if (this.isSwitchedFrom(noteId)) return;
 
       let note: NoteViewModel | null = null;
@@ -265,6 +315,16 @@ export class NoteSync {
       return;
     }
     this.deps.send({ Status: "AI is taking too long" });
+  }
+
+  // Sleeps until the next poll, or until the note changes
+  private async pollInterval() {
+    let wake!: () => void;
+    const woken = new Promise<void>((resolve) => (wake = resolve));
+    // The poller of a note switched away from may still sleep, it wakes on time
+    this.wakePoller = wake;
+    await Promise.race([woken, this.sleep(POLL_INTERVAL_MS)]);
+    if (this.wakePoller === wake) this.wakePoller = null;
   }
 
   private async applyDictation(noteId: string, dictation: string) {

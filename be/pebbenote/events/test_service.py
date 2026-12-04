@@ -58,8 +58,13 @@ class NoteEventServiceTestCase(IsolatedAsyncioTestCase):
         self.assertEqual(await anext(events), ReadyEvent())
 
         self.hub.dispatch({"other": NoteAudience(users={"user-b"})})
-        self.hub.dispatch({"mine": NoteAudience(users={"user-a"})})
-        self.assertEqual(await anext(events), NoteChangedEvent(note_id="mine"))
+        self.hub.dispatch(
+            {"mine": NoteAudience(users={"user-a"}, version=3, title="Groceries")}
+        )
+        self.assertEqual(
+            await anext(events),
+            NoteChangedEvent(note_id="mine", version=3, title="Groceries"),
+        )
 
         # Closing the generator unsubscribes
         await events.aclose()

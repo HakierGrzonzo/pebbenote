@@ -4,6 +4,9 @@ import { ShareAccess, type SharedNoteModel } from '@/api'
 import { publicApiClient } from '@/apiClient'
 import { apiError } from '@/__tests__/apiError'
 import SharedNoteView from '../SharedNoteView.vue'
+import { emit, invalidateLink, shareTokens } from '@/__tests__/fakeNoteEvents'
+
+vi.mock('@/useNoteEvents', () => import('@/__tests__/fakeNoteEvents'))
 
 vi.mock('@/apiClient', () => ({
   publicApiClient: {
@@ -105,5 +108,43 @@ describe('SharedNoteView', () => {
     await wrapper.get('button').trigger('click')
     await flushPromises()
     expect(wrapper.get('h1').text()).toBe('Shopping list')
+  })
+
+  it('listens for changes with the token of the link', async () => {
+    shareTokens.length = 0
+    vi.mocked(publicApiClient.sharing.getSharedNote).mockResolvedValue(note)
+    await open()
+    expect(shareTokens).toEqual(['t1'])
+  })
+
+  it('shows a change without loading in between', async () => {
+    vi.mocked(publicApiClient.sharing.getSharedNote).mockResolvedValue(note)
+    const wrapper = await open()
+
+    vi.mocked(publicApiClient.sharing.getSharedNote).mockResolvedValue({
+      ...note,
+      content: 'Groceries\n- bread',
+    })
+    emit({ type: 'note_changed', noteId: 'n1', version: 2, title: 'T' })
+    expect(wrapper.text()).not.toContain('Loading...')
+    await flushPromises()
+    expect(wrapper.get('.content').element.textContent).toBe('Groceries\n- bread')
+  })
+
+  it('keeps the note when a change can not be loaded', async () => {
+    vi.mocked(publicApiClient.sharing.getSharedNote).mockResolvedValue(note)
+    const wrapper = await open()
+    vi.mocked(publicApiClient.sharing.getSharedNote).mockRejectedValue(apiError(500))
+    emit({ type: 'all' })
+    await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('Shopping list')
+  })
+
+  it('says the link is unavailable once it is turned off', async () => {
+    vi.mocked(publicApiClient.sharing.getSharedNote).mockResolvedValue(note)
+    const wrapper = await open()
+    invalidateLink()
+    await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('Note unavailable')
   })
 })

@@ -7,6 +7,7 @@ import NotFoundView from './NotFoundView.vue'
 import FancyButton from '@/components/FancyButton.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
 import { ask } from '@/popup'
+import { useNoteEvents } from '@/useNoteEvents'
 
 const { id } = defineProps<{ id: string }>()
 const note = ref<null | NoteModel>(null)
@@ -45,7 +46,8 @@ async function getNote() {
 }
 
 // One save at a time, each sends the text as it is when it starts, so text
-// typed during a save goes out right after it
+// typed during a save goes out right after it. Reloads after a change
+// elsewhere wait in the same line, so they never take a save for theirs.
 let saves: Promise<void> = Promise.resolve()
 
 function save(): Promise<void> {
@@ -78,6 +80,53 @@ async function saveIfChanged() {
     saving.value = false
   }
 }
+
+// The note changed somewhere else, like a dictation on the watch. Without an
+// event anything shown may have.
+function reload(event?: { version: number; title: string }): Promise<void> {
+  saves = saves.then(() => reloadNote(event))
+  return saves
+}
+
+async function reloadNote(event?: { version: number; title: string }) {
+  const current = note.value
+  if (current === null || saveError.value === 'deleted') return
+  // A text we have, like the echo of our own save, which was ahead of it in
+  // the line. The title is made after the text, it comes with the event.
+  if (event !== undefined && event.version <= current.version) {
+    if (event.title !== current.title) note.value = { ...current, title: event.title }
+    return
+  }
+  let fetched: NoteModel
+  try {
+    fetched = await apiClient.notes.getNoteById(current.note_id)
+  } catch (e) {
+    // Other failures wait for the next change
+    if (isApiError(e, 404) && note.value === current) saveError.value = 'deleted'
+    return
+  }
+  // Another note was opened meanwhile, or the change is older than ours
+  if (note.value !== current || fetched.version < current.version) return
+  if (conflict.value !== null) {
+    // Loading theirs loads the latest
+    if (fetched.version >= conflict.value.version) conflict.value = fetched
+    return
+  }
+  if (fetched.version === current.version || !unsaved.value) {
+    // The same text with a new title, or nothing typed that it would replace
+    if (!unsaved.value) noteContent.value = fetched.content
+    note.value = fetched
+    return
+  }
+  // Saving now would replace their text: the same choice as a failed save
+  conflict.value = fetched
+  askAboutConflict()
+}
+
+useNoteEvents((event) => {
+  if (event.type === 'all') reload()
+  else if (event.noteId === note.value?.note_id) reload(event)
+})
 
 async function askAboutConflict() {
   const choice = await ask(

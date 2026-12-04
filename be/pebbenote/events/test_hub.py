@@ -14,22 +14,37 @@ MEMBER = "hub-test-member"
 REMOVED = "hub-test-removed"
 
 
+def changed(note_id: str, version: int, title: str = "") -> NoteChangedEvent:
+    return NoteChangedEvent(note_id=note_id, version=version, title=title)
+
+
 class SubscriberTestCase(IsolatedAsyncioTestCase):
     async def test_changes_of_a_note_pile_up(self):
         subscriber = Subscriber()
-        subscriber.note_changed("b")
-        subscriber.note_changed("a")
-        subscriber.note_changed("b")
+        subscriber.note_changed(changed("b", 2))
+        subscriber.note_changed(changed("a", 1))
+        subscriber.note_changed(changed("b", 3))
+        # A lookup that started earlier may answer later
+        subscriber.note_changed(changed("b", 2))
         self.assertEqual(
             await subscriber.next(),
-            [NoteChangedEvent(note_id="a"), NoteChangedEvent(note_id="b")],
+            [
+                changed("a", 1),
+                changed("b", 3),
+            ],
         )
+
+    async def test_a_new_title_at_the_same_version_wins(self):
+        subscriber = Subscriber()
+        subscriber.note_changed(changed("a", 1, "milk"))
+        subscriber.note_changed(changed("a", 1, "Groceries"))
+        self.assertEqual(await subscriber.next(), [changed("a", 1, "Groceries")])
 
     async def test_resync_replaces_changes(self):
         subscriber = Subscriber()
-        subscriber.note_changed("a")
+        subscriber.note_changed(changed("a", 1))
         subscriber.resync()
-        subscriber.note_changed("b")
+        subscriber.note_changed(changed("b", 1))
         self.assertEqual(await subscriber.next(), [ResyncEvent()])
 
     async def test_waits_for_a_change(self):
@@ -37,14 +52,14 @@ class SubscriberTestCase(IsolatedAsyncioTestCase):
         waiting = asyncio.create_task(subscriber.next())
         await asyncio.sleep(0)
         self.assertFalse(waiting.done())
-        subscriber.note_changed("a")
-        self.assertEqual(await waiting, [NoteChangedEvent(note_id="a")])
+        subscriber.note_changed(changed("a", 1))
+        self.assertEqual(await waiting, [changed("a", 1)])
 
     async def test_resync_after_changes_while_waiting(self):
         subscriber = Subscriber()
         waiting = asyncio.create_task(subscriber.next())
         await asyncio.sleep(0)
-        subscriber.note_changed("a")
+        subscriber.note_changed(changed("a", 1))
         subscriber.resync()
         self.assertEqual(await waiting, [ResyncEvent()])
 
@@ -55,8 +70,8 @@ class SubscriberTestCase(IsolatedAsyncioTestCase):
         waiting.cancel()
         with self.assertRaises(asyncio.CancelledError):
             await waiting
-        subscriber.note_changed("a")
-        self.assertEqual(await subscriber.next(), [NoteChangedEvent(note_id="a")])
+        subscriber.note_changed(changed("a", 1))
+        self.assertEqual(await subscriber.next(), [changed("a", 1)])
 
 
 class EventHubTestCase(IsolatedAsyncioTestCase):
@@ -122,11 +137,12 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
             "INSERT INTO note_revision (note_id, note_text) VALUES ($1, 'x')", note_id
         )
 
-    async def assert_told(self, subscriber: Subscriber, note_id) -> None:
+    async def assert_told(
+        self, subscriber: Subscriber, note_id, version=1, title="x"
+    ) -> None:
         async with asyncio.timeout(2):
             self.assertEqual(
-                await subscriber.next(),
-                [NoteChangedEvent(note_id=str(note_id))],
+                await subscriber.next(), [changed(str(note_id), version, title)]
             )
 
     async def assert_not_told(self, subscriber: Subscriber) -> None:
@@ -169,8 +185,20 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
             await self.db.execute(
                 "UPDATE note SET title = 'Groceries' WHERE note_id = $1", self.note_id
             )
-        await self.assert_told(owner, self.note_id)
+        await self.assert_told(owner, self.note_id, title="Groceries")
         await self.assert_not_told(owner)
+
+    async def test_tells_the_version_of_the_text_and_the_title(self):
+        owner = self.subscriber(user=OWNER)
+        await self.add_revision(self.note_id)
+        await self.assert_told(owner, self.note_id, version=1)
+        await self.add_revision(self.note_id)
+        await self.assert_told(owner, self.note_id, version=2)
+        # A new title keeps the version
+        await self.db.execute(
+            "UPDATE note SET title = 'Groceries' WHERE note_id = $1", self.note_id
+        )
+        await self.assert_told(owner, self.note_id, version=2, title="Groceries")
 
     async def test_resyncs_after_reconnecting(self):
         owner = self.subscriber(user=OWNER)

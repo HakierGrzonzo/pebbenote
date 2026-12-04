@@ -318,3 +318,106 @@ describe("deleteLines", () => {
     assert.equal(fake.failures.length, 1);
   });
 });
+
+describe("changes made elsewhere", () => {
+  it("shows a newer version of the shown note", async () => {
+    await fake.sync.refresh();
+    fake.change("a", { content: "A edited", version: 2 });
+
+    await fake.sync.noteChanged("a", 2);
+
+    assert.deepEqual(fake.last, { Content: "A edited", Processing: 0 });
+  });
+
+  it("does not refetch a version the watch has", async () => {
+    await fake.sync.refresh();
+    await fake.sync.deleteLines([0]);
+    const sent = fake.sent.length;
+    let fetched = 0;
+    const getNoteById = fake.notesApi.getNoteById;
+    fake.notesApi.getNoteById = (id, since) => {
+      fetched++;
+      return getNoteById(id, since);
+    };
+
+    await fake.sync.noteChanged("a", 2);
+
+    assert.equal(fetched, 0);
+    assert.equal(fake.sent.length, sent);
+  });
+
+  it("ignores other notes", async () => {
+    await fake.sync.refresh();
+    fake.change("b", { content: "B edited", version: 2 });
+
+    await fake.sync.noteChanged("b", 2);
+
+    assert.equal(fake.sent.length, 1);
+  });
+
+  it("shows what a resync finds", async () => {
+    await fake.sync.refresh();
+    await fake.notesApi.setDefaultNote("c");
+
+    await fake.sync.resync();
+
+    assert.equal(fake.shown, "C");
+  });
+
+  it("polls an action still running elsewhere", async () => {
+    await fake.sync.refresh();
+    fake.change("a", {
+      content: "A first",
+      version: 2,
+      actions: [action("a", ActionStatus.PENDING)],
+    });
+
+    await fake.sync.noteChanged("a", 2);
+
+    assert.equal(fake.sync.polling, "a");
+    fake.change("a", {
+      content: "A done",
+      version: 3,
+      actions: [action("a", ActionStatus.DONE)],
+    });
+    await fake.tick();
+    assert.deepEqual(fake.last, { Content: "A done", Vibe: 1, Processing: 0 });
+  });
+
+  it("wakes the poller instead of waiting for its interval", async () => {
+    fake.change("a", { actions: [action("a", ActionStatus.PENDING)] });
+    await fake.sync.refresh();
+    fake.change("a", {
+      content: "A done",
+      version: 2,
+      actions: [action("a", ActionStatus.DONE)],
+    });
+
+    // No tick: the poll interval never ends by itself here
+    await fake.sync.noteChanged("a", 2);
+    await flush();
+
+    assert.deepEqual(fake.last, { Content: "A done", Vibe: 1, Processing: 0 });
+    assert.equal(fake.sync.polling, null);
+  });
+
+  it("drops a load overtaken by a switch", async () => {
+    await fake.sync.refresh();
+    fake.change("a", { content: "A edited", version: 2 });
+    const load = deferred<void>();
+    const getNoteById = fake.notesApi.getNoteById;
+    fake.notesApi.getNoteById = async (id, since) => {
+      const note = await getNoteById(id, since);
+      await load.promise;
+      return note;
+    };
+
+    const changed = fake.sync.noteChanged("a", 2);
+    fake.notesApi.getNoteById = getNoteById;
+    await fake.sync.switchNote(1);
+    load.resolve();
+    await changed;
+
+    assert.equal(fake.shown, "B");
+  });
+});

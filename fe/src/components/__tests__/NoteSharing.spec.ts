@@ -6,6 +6,9 @@ import { apiError } from '@/__tests__/apiError'
 import { answerPopup, withPopups } from '@/__tests__/withPopups'
 import { dismissAll } from '@/popup'
 import NoteSharing from '../NoteSharing.vue'
+import { emit } from '@/__tests__/fakeNoteEvents'
+
+vi.mock('@/useNoteEvents', () => import('@/__tests__/fakeNoteEvents'))
 
 vi.mock('@/apiClient', () => ({
   apiClient: {
@@ -185,5 +188,20 @@ describe('NoteSharing', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Only you can see this note.')
+  })
+
+  it('reloads when the note changes somewhere else, like someone joining', async () => {
+    vi.mocked(apiClient.sharing.getNoteSharing)
+      .mockResolvedValueOnce({ links: [editLink], members: [] })
+      .mockResolvedValueOnce({ links: [editLink], members: [friend] })
+    const wrapper = await open()
+
+    emit({ type: 'note_changed', noteId: 'n2', version: 2, title: 'T' })
+    await flushPromises()
+    expect(apiClient.sharing.getNoteSharing).toHaveBeenCalledOnce()
+
+    emit({ type: 'note_changed', noteId: 'n1', version: 2, title: 'T' })
+    await flushPromises()
+    expect(wrapper.get('.members').text()).toContain('alice')
   })
 })

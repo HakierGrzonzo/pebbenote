@@ -3,6 +3,7 @@ import { ShareAccess, type SharedNoteModel } from '@/api'
 import { publicApiClient } from '@/apiClient'
 import { isApiError } from '@/apiErrors'
 import FancyButton from '@/components/FancyButton.vue'
+import { useSharedNoteEvents } from '@/useNoteEvents'
 import { computed, onUnmounted, ref, watch } from 'vue'
 
 const { token } = defineProps<{ token: string }>()
@@ -29,7 +30,27 @@ async function getNote() {
   loadState.value = 'ready'
 }
 
+// Shows a change without a Loading... in between, a failure waits for the next
+async function reload() {
+  if (loadState.value !== 'ready') return
+  try {
+    note.value = await publicApiClient.sharing.getSharedNote(token)
+  } catch (e) {
+    if (isApiError(e, 404, 422)) loadState.value = 'unavailable'
+    return
+  }
+  document.title = note.value.title
+}
+
 watch(() => token, getNote, { immediate: true })
+
+useSharedNoteEvents(
+  () => token,
+  reload,
+  () => {
+    loadState.value = 'unavailable'
+  },
+)
 
 onUnmounted(() => {
   document.title = pageTitle

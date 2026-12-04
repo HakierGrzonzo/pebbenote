@@ -5,6 +5,8 @@ import type { auth } from '@/auth'
 import App from '../App.vue'
 import router from '../router'
 
+vi.mock('@/useNoteEvents', () => import('@/__tests__/fakeNoteEvents'))
+
 vi.mock('@/auth', () => ({
   NotSignedInError: class extends Error {},
   auth: {
