@@ -9,7 +9,7 @@ import NoteEditor from '@/components/NoteEditor.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
 import { ask } from '@/popup'
 import { useNoteEvents } from '@/useNoteEvents'
-import { debounce } from 'vue-debounce'
+import { useDebounce } from 'vue-debounce'
 
 const { id } = defineProps<{ id: string }>()
 const note = ref<null | NoteModel>(null)
@@ -57,8 +57,8 @@ function save(): Promise<void> {
   return saves
 }
 
-// Saves 2 seconds after typing stops
-const saveSoon = debounce(save, '2s')
+// Saves 2 seconds after typing stops, dropped when the view goes
+const saveSoon = useDebounce(save, '2s')
 
 async function saveIfChanged() {
   if (note.value === null || conflict.value !== null || saveError.value === 'deleted') return
@@ -160,7 +160,6 @@ onMounted(() => window.addEventListener('beforeunload', warnBeforeClosing))
 onUnmounted(() => {
   window.removeEventListener('beforeunload', warnBeforeClosing)
   shown.abort()
-  saveSoon.cancel()
   save()
 })
 </script>

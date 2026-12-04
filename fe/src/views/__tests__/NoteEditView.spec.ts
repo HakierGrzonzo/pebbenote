@@ -104,6 +104,22 @@ describe('NoteEditView', () => {
     expect(wrapper.text()).not.toContain('Saving...')
   })
 
+  it('waits 2 seconds after the last change', async () => {
+    vi.mocked(apiClient.notes.editNoteById).mockResolvedValue(saved)
+    const wrapper = await open()
+    await setText(wrapper, 'milk, eggs')
+    await vi.advanceTimersByTimeAsync(1500)
+    await setText(wrapper, 'milk, eggs, ham')
+
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(apiClient.notes.editNoteById).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(apiClient.notes.editNoteById).toHaveBeenCalledExactlyOnceWith('n1', {
+      content: 'milk, eggs, ham',
+      base_version: 1,
+    })
+  })
+
   it('saves unsaved text when leaving', async () => {
     vi.mocked(apiClient.notes.editNoteById).mockResolvedValue(saved)
     const wrapper = await open()
