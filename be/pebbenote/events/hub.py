@@ -46,15 +46,15 @@ class Subscriber:
     """
 
     def __init__(self) -> None:
-        # Done once there is something to tell: the changed note ids, or None
-        # when the socket has to resync
-        self._pending: asyncio.Future[set[str] | None] = _new_future()
+        # Done once there is something to tell: the version of each changed
+        # note, or None when the socket has to resync
+        self._pending: asyncio.Future[dict[str, int] | None] = _new_future()
 
-    def note_changed(self, note_id: str) -> None:
+    def note_changed(self, note_id: str, version: int) -> None:
         if not self._pending.done():
-            self._pending.set_result(set())
+            self._pending.set_result({})
         if (changed := self._pending.result()) is not None:
-            changed.add(note_id)
+            changed[note_id] = max(version, changed.get(note_id, 0))
 
     def resync(self) -> None:
         # A done result can't change, so a resync replaces it
@@ -71,7 +71,9 @@ class Subscriber:
         changed = pending.result()
         if changed is None:
             return [ResyncEvent()]
-        return [NoteChangedEvent(note_id=n) for n in sorted(changed)]
+        return [
+            NoteChangedEvent(note_id=n, version=changed[n]) for n in sorted(changed)
+        ]
 
 
 def _new_future() -> asyncio.Future:
@@ -113,7 +115,7 @@ class EventHub:
             keys += [("link", t) for t in note.share_tokens]
             for key in keys:
                 for subscriber in self._subscribers.get(key, ()):
-                    subscriber.note_changed(note_id)
+                    subscriber.note_changed(note_id, note.version)
 
     def resync_all(self) -> None:
         for subscribers in self._subscribers.values():

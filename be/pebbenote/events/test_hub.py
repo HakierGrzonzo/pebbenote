@@ -17,19 +17,24 @@ REMOVED = "hub-test-removed"
 class SubscriberTestCase(IsolatedAsyncioTestCase):
     async def test_changes_of_a_note_pile_up(self):
         subscriber = Subscriber()
-        subscriber.note_changed("b")
-        subscriber.note_changed("a")
-        subscriber.note_changed("b")
+        subscriber.note_changed("b", 2)
+        subscriber.note_changed("a", 1)
+        subscriber.note_changed("b", 3)
+        # A lookup that started earlier may answer later
+        subscriber.note_changed("b", 2)
         self.assertEqual(
             await subscriber.next(),
-            [NoteChangedEvent(note_id="a"), NoteChangedEvent(note_id="b")],
+            [
+                NoteChangedEvent(note_id="a", version=1),
+                NoteChangedEvent(note_id="b", version=3),
+            ],
         )
 
     async def test_resync_replaces_changes(self):
         subscriber = Subscriber()
-        subscriber.note_changed("a")
+        subscriber.note_changed("a", 1)
         subscriber.resync()
-        subscriber.note_changed("b")
+        subscriber.note_changed("b", 1)
         self.assertEqual(await subscriber.next(), [ResyncEvent()])
 
     async def test_waits_for_a_change(self):
@@ -37,14 +42,14 @@ class SubscriberTestCase(IsolatedAsyncioTestCase):
         waiting = asyncio.create_task(subscriber.next())
         await asyncio.sleep(0)
         self.assertFalse(waiting.done())
-        subscriber.note_changed("a")
-        self.assertEqual(await waiting, [NoteChangedEvent(note_id="a")])
+        subscriber.note_changed("a", 1)
+        self.assertEqual(await waiting, [NoteChangedEvent(note_id="a", version=1)])
 
     async def test_resync_after_changes_while_waiting(self):
         subscriber = Subscriber()
         waiting = asyncio.create_task(subscriber.next())
         await asyncio.sleep(0)
-        subscriber.note_changed("a")
+        subscriber.note_changed("a", 1)
         subscriber.resync()
         self.assertEqual(await waiting, [ResyncEvent()])
 
@@ -55,8 +60,10 @@ class SubscriberTestCase(IsolatedAsyncioTestCase):
         waiting.cancel()
         with self.assertRaises(asyncio.CancelledError):
             await waiting
-        subscriber.note_changed("a")
-        self.assertEqual(await subscriber.next(), [NoteChangedEvent(note_id="a")])
+        subscriber.note_changed("a", 1)
+        self.assertEqual(
+            await subscriber.next(), [NoteChangedEvent(note_id="a", version=1)]
+        )
 
 
 class EventHubTestCase(IsolatedAsyncioTestCase):
@@ -122,11 +129,11 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
             "INSERT INTO note_revision (note_id, note_text) VALUES ($1, 'x')", note_id
         )
 
-    async def assert_told(self, subscriber: Subscriber, note_id) -> None:
+    async def assert_told(self, subscriber: Subscriber, note_id, version=1) -> None:
         async with asyncio.timeout(2):
             self.assertEqual(
                 await subscriber.next(),
-                [NoteChangedEvent(note_id=str(note_id))],
+                [NoteChangedEvent(note_id=str(note_id), version=version)],
             )
 
     async def assert_not_told(self, subscriber: Subscriber) -> None:
@@ -171,6 +178,18 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
             )
         await self.assert_told(owner, self.note_id)
         await self.assert_not_told(owner)
+
+    async def test_tells_the_version_of_the_text(self):
+        owner = self.subscriber(user=OWNER)
+        await self.add_revision(self.note_id)
+        await self.assert_told(owner, self.note_id, version=1)
+        await self.add_revision(self.note_id)
+        await self.assert_told(owner, self.note_id, version=2)
+        # Changes besides the text keep the version
+        await self.db.execute(
+            "UPDATE note SET title = 'Groceries' WHERE note_id = $1", self.note_id
+        )
+        await self.assert_told(owner, self.note_id, version=2)
 
     async def test_resyncs_after_reconnecting(self):
         owner = self.subscriber(user=OWNER)

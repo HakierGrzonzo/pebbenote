@@ -33,6 +33,8 @@ class NoteChangedEvent(BaseModel):
 
     type: Literal["note_changed"] = "note_changed"
     note_id: str
+    # Of the note's text: a client that has it already needn't refetch
+    version: int
 
 
 class ResyncEvent(BaseModel):
