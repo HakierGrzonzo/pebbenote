@@ -54,6 +54,8 @@ can be dropped for the local one. Create or update the realm with
 stays in a local `dev` workspace). After changing `keycloak/tofu/`, run it again. A realm imported
 from the old `pebbenote-realm.json` must be adopted once with
 `keycloak/tofu-import.sh dev` before that.
+The sign-in pages use the `pebbenote` theme from `keycloak/themes/`, which
+compose mounts into the Keycloak container.
 
 Traces, metrics and logs of the API and the worker go over OpenTelemetry to the
 `otel-lgtm` container: open Grafana at http://localhost:3000 and use Explore
