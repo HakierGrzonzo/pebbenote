@@ -21,6 +21,11 @@
     "openapi": "openapi --input http://localhost:8000/openapi.json --output src/api --client fetch --name AppClient && npm run format"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
     "oidc-client-ts": "^3.5.0",
     "vue": "^3.5.42",
     "vue-debounce": "^6.0.0",
