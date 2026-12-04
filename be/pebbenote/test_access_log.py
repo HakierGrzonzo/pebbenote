@@ -1,3 +1,4 @@
+import asyncio
 from unittest import TestCase
 
 from starlette.applications import Starlette
@@ -5,7 +6,7 @@ from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
-from .access_log import AccessLogMiddleware
+from .access_log import CLIENT_CLOSED_REQUEST, AccessLogMiddleware
 
 
 async def hello(request):
@@ -40,3 +41,14 @@ class AccessLogTestCase(TestCase):
     def test_failed_request_is_500(self):
         record = self.request("/broken")
         self.assertEqual(getattr(record, "http.response.status_code"), 500)
+
+    def test_cancelled_request_is_499(self):
+        async def cancelled(scope, receive, send):
+            raise asyncio.CancelledError
+
+        scope = {"type": "http", "method": "GET", "path": "/", "headers": []}
+        with self.assertLogs("pebbenote.access", "INFO") as logs:
+            with self.assertRaises(asyncio.CancelledError):
+                asyncio.run(AccessLogMiddleware(cancelled)(scope, None, None))
+        status = getattr(logs.records[0], "http.response.status_code")
+        self.assertEqual(status, CLIENT_CLOSED_REQUEST)

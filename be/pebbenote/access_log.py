@@ -6,12 +6,15 @@ the client address, method, path, status and user agent on the record, as
 OTel semantic convention attributes, so Loki gets them as fields.
 """
 
+import asyncio
 import logging
 
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger("pebbenote.access")
+
+CLIENT_CLOSED_REQUEST = 499
 
 
 class AccessLogMiddleware:
@@ -23,8 +26,8 @@ class AccessLogMiddleware:
             await self.app(scope, receive, send)
             return
 
-        # Stays 500 when the app fails before it answers
-        status = 500
+        # None until the app answers
+        status: int | None = None
 
         async def send_and_note_status(message: Message) -> None:
             nonlocal status
@@ -34,8 +37,12 @@ class AccessLogMiddleware:
 
         try:
             await self.app(scope, receive, send_and_note_status)
+        except asyncio.CancelledError:
+            # The client went away before the answer: nginx's 499, not a 500
+            status = status or CLIENT_CLOSED_REQUEST
+            raise
         finally:
-            log_request(scope, status)
+            log_request(scope, status or 500)
 
 
 def log_request(scope: Scope, status: int) -> None:
