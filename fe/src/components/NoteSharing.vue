@@ -3,6 +3,7 @@ import { ShareAccess, type NoteMemberModel, type ShareLinkModel } from '@/api'
 import { apiClient } from '@/apiClient'
 import FancyButton from '@/components/FancyButton.vue'
 import { confirmPopup } from '@/popup'
+import { useNoteEvents } from '@/useNoteEvents'
 import { onMounted, ref } from 'vue'
 
 // Who the owner's note is shared with: a view link, an edit link, and the
@@ -124,6 +125,10 @@ function joinedAt(member: NoteMemberModel): string {
 }
 
 onMounted(load)
+// Like someone joining through the edit link
+useNoteEvents((event) => {
+  if (event.type === 'all' || event.noteId === noteId) load()
+})
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { NoteAccess, type NoteModel } from '@/api'
 import { apiClient } from '@/apiClient'
@@ -7,6 +7,9 @@ import HomeView from '../HomeView.vue'
 import { apiError } from '@/__tests__/apiError'
 import { answerPopup, withPopups } from '@/__tests__/withPopups'
 import { dismissAll } from '@/popup'
+import { emit } from '@/__tests__/fakeNoteEvents'
+
+vi.mock('@/useNoteEvents', () => import('@/__tests__/fakeNoteEvents'))
 
 vi.mock('@/apiClient', () => ({
   apiClient: {
@@ -56,6 +59,7 @@ beforeEach(() => {
   vi.resetAllMocks()
 })
 
+enableAutoUnmount(afterEach)
 afterEach(dismissAll)
 
 describe('HomeView', () => {
@@ -213,5 +217,17 @@ describe('HomeView', () => {
     await flushPromises()
     expect(wrapper.get('[role=alert]').text()).toContain("Couldn't create a note")
     expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('reloads the list when a note changes somewhere else', async () => {
+    vi.mocked(apiClient.notes.listNotes).mockResolvedValue([groceries])
+    const { wrapper } = await open()
+    await flushPromises()
+
+    vi.mocked(apiClient.notes.listNotes).mockResolvedValue([groceries, todo])
+    emit({ type: 'note_changed', noteId: 'n2' })
+    await flushPromises()
+    expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+    expect(wrapper.text()).not.toContain('Loading...')
   })
 })

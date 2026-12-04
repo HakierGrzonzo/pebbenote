@@ -6,6 +6,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import FancyButton from '@/components/FancyButton.vue'
 import { confirmPopup } from '@/popup'
+import { useNoteEvents } from '@/useNoteEvents'
 
 const notes = ref<NoteModel[] | 'loading' | 'failed'>('loading')
 const actionError = ref<string | null>(null)
@@ -23,6 +24,8 @@ async function loadNotes() {
 }
 
 onMounted(loadNotes)
+// Any change may show in the list: a title, the default, a new or shared note
+useNoteEvents(loadNotes)
 
 async function deleteNote(note: NoteModel) {
   if (!(await confirmPopup(`Do you want to delete "${note.title}"?`, 'Delete'))) {

@@ -8,6 +8,9 @@ import ShareDialog from '@/components/ShareDialog.vue'
 import { apiError } from '@/__tests__/apiError'
 import { answerPopup, withPopups } from '@/__tests__/withPopups'
 import { dismissAll } from '@/popup'
+import { emit } from '@/__tests__/fakeNoteEvents'
+
+vi.mock('@/useNoteEvents', () => import('@/__tests__/fakeNoteEvents'))
 
 vi.mock('@/apiClient', () => ({
   apiClient: {
@@ -305,6 +308,114 @@ describe('NoteEditView', () => {
       base_version: 1,
     })
     expect(apiClient.notes.getNoteById).toHaveBeenLastCalledWith('n2')
+  })
+
+  describe('after a change somewhere else', () => {
+    const theirs: NoteViewModel = {
+      ...loaded,
+      title: 'Shopping',
+      content: 'milk, bread',
+      version: 2,
+    }
+
+    async function changed(wrapper: Awaited<ReturnType<typeof open>>, note: NoteViewModel) {
+      vi.mocked(apiClient.notes.getNoteById).mockResolvedValue(note)
+      emit({ type: 'note_changed', noteId: 'n1' })
+      await flushPromises()
+    }
+
+    it('shows their text', async () => {
+      const wrapper = await open()
+      await changed(wrapper, theirs)
+      expect(apiClient.notes.getNoteById).toHaveBeenLastCalledWith('n1')
+      expect(wrapper.get('h2').text()).toBe('Shopping')
+      expect(wrapper.get('textarea').element.value).toBe('milk, bread')
+      expect(wrapper.text()).not.toContain('Unsaved changes')
+      wrapper.unmount()
+      expect(apiClient.notes.editNoteById).not.toHaveBeenCalled()
+    })
+
+    it('reloads on a resync', async () => {
+      const wrapper = await open()
+      vi.mocked(apiClient.notes.getNoteById).mockResolvedValue(theirs)
+      emit({ type: 'all' })
+      await flushPromises()
+      expect(wrapper.get('textarea').element.value).toBe('milk, bread')
+    })
+
+    it('ignores other notes', async () => {
+      await open()
+      emit({ type: 'note_changed', noteId: 'n2' })
+      await flushPromises()
+      expect(apiClient.notes.getNoteById).toHaveBeenCalledOnce()
+    })
+
+    it('keeps typed text, with a new title', async () => {
+      const wrapper = await open()
+      await wrapper.get('textarea').setValue('milk, eggs')
+      await changed(wrapper, { ...loaded, title: 'Shopping' })
+      expect(wrapper.get('h2').text()).toBe('Shopping')
+      expect(wrapper.get('textarea').element.value).toBe('milk, eggs')
+      expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    })
+
+    it('asks before replacing typed text', async () => {
+      const wrapper = await open()
+      await wrapper.get('textarea').setValue('milk, eggs')
+      await changed(wrapper, theirs)
+      expect(wrapper.get('[role=alert]').text()).toContain('changed somewhere else')
+      await answerPopup(wrapper, 'Load theirs')
+      expect(wrapper.get('textarea').element.value).toBe('milk, bread')
+      wrapper.unmount()
+      expect(apiClient.notes.editNoteById).not.toHaveBeenCalled()
+    })
+
+    it('waits for a save, and takes its echo for no change', async () => {
+      let finishSave!: (note: NoteModel) => void
+      vi.mocked(apiClient.notes.editNoteById).mockImplementationOnce(
+        () => new Promise((resolve) => (finishSave = resolve)) as never,
+      )
+      const wrapper = await open()
+      await type(wrapper, 'milk, eggs')
+      const ours = { ...loaded, content: 'milk, eggs', version: 2 }
+      await changed(wrapper, ours)
+      expect(apiClient.notes.getNoteById).toHaveBeenCalledOnce()
+
+      finishSave(ours)
+      await flushPromises()
+      expect(apiClient.notes.getNoteById).toHaveBeenCalledTimes(2)
+      expect(wrapper.find('dialog[open]').exists()).toBe(false)
+      expect(wrapper.get('textarea').element.value).toBe('milk, eggs')
+    })
+
+    it('ignores a version older than the shown one', async () => {
+      vi.mocked(apiClient.notes.editNoteById).mockResolvedValue({
+        ...saved,
+        content: 'a',
+        version: 3,
+      })
+      const wrapper = await open()
+      await type(wrapper, 'a')
+      await changed(wrapper, theirs)
+      expect(wrapper.get('textarea').element.value).toBe('a')
+    })
+
+    it('says when the note was deleted', async () => {
+      const wrapper = await open()
+      vi.mocked(apiClient.notes.getNoteById).mockRejectedValue(apiError(404))
+      emit({ type: 'note_changed', noteId: 'n1' })
+      await flushPromises()
+      expect(wrapper.get('[role=alert]').text()).toContain('This note was deleted')
+    })
+
+    it('keeps the note when it can not reload', async () => {
+      const wrapper = await open()
+      vi.mocked(apiClient.notes.getNoteById).mockRejectedValue(apiError(500))
+      emit({ type: 'note_changed', noteId: 'n1' })
+      await flushPromises()
+      expect(wrapper.find('[role=alert]').exists()).toBe(false)
+      expect(wrapper.get('textarea').element.value).toBe('milk')
+    })
   })
 
   describe('sharing', () => {
