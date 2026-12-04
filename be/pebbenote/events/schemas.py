@@ -35,6 +35,8 @@ class NoteChangedEvent(BaseModel):
     note_id: str
     # Of the note's text: a client that has it already needn't refetch
     version: int
+    # Changes without a new version, shown as it is
+    title: str
 
 
 class ResyncEvent(BaseModel):

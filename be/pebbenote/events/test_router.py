@@ -73,7 +73,7 @@ class NoteEventsTestCase(TestCase):
             self.dispatch("mine", users=["user-a", "user-b"])
             self.assertEqual(
                 ws.receive_json(),
-                {"type": "note_changed", "note_id": "mine", "version": 0},
+                {"type": "note_changed", "note_id": "mine", "version": 0, "title": ""},
             )
 
     def test_resync(self):
@@ -93,7 +93,12 @@ class NoteEventsTestCase(TestCase):
             self.dispatch("shared", tokens=[LIVE_LINK])
             self.assertEqual(
                 ws.receive_json(),
-                {"type": "note_changed", "note_id": "shared", "version": 0},
+                {
+                    "type": "note_changed",
+                    "note_id": "shared",
+                    "version": 0,
+                    "title": "",
+                },
             )
 
     def test_leaving_unsubscribes(self):

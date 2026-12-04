@@ -46,15 +46,22 @@ class Subscriber:
     """
 
     def __init__(self) -> None:
-        # Done once there is something to tell: the version of each changed
-        # note, or None when the socket has to resync
-        self._pending: asyncio.Future[dict[str, int] | None] = _new_future()
+        # Done once there is something to tell: the latest event of each
+        # changed note, or None when the socket has to resync
+        self._pending: asyncio.Future[dict[str, NoteChangedEvent] | None] = (
+            _new_future()
+        )
 
-    def note_changed(self, note_id: str, version: int) -> None:
+    def note_changed(self, event: NoteChangedEvent) -> None:
         if not self._pending.done():
             self._pending.set_result({})
-        if (changed := self._pending.result()) is not None:
-            changed[note_id] = max(version, changed.get(note_id, 0))
+        if (changed := self._pending.result()) is None:
+            return
+        # A lookup that started earlier may answer later. At the same version
+        # the later one wins, like a new title.
+        earlier = changed.get(event.note_id)
+        if earlier is None or event.version >= earlier.version:
+            changed[event.note_id] = event
 
     def resync(self) -> None:
         # A done result can't change, so a resync replaces it
@@ -71,9 +78,7 @@ class Subscriber:
         changed = pending.result()
         if changed is None:
             return [ResyncEvent()]
-        return [
-            NoteChangedEvent(note_id=n, version=changed[n]) for n in sorted(changed)
-        ]
+        return [changed[n] for n in sorted(changed)]
 
 
 def _new_future() -> asyncio.Future:
@@ -111,11 +116,14 @@ class EventHub:
 
     def dispatch(self, audience: dict[str, NoteAudience]) -> None:
         for note_id, note in audience.items():
+            event = NoteChangedEvent(
+                note_id=note_id, version=note.version, title=note.title
+            )
             keys = [("user", u) for u in note.users]
             keys += [("link", t) for t in note.share_tokens]
             for key in keys:
                 for subscriber in self._subscribers.get(key, ()):
-                    subscriber.note_changed(note_id, note.version)
+                    subscriber.note_changed(event)
 
     def resync_all(self) -> None:
         for subscribers in self._subscribers.values():
