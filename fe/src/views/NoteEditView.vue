@@ -5,9 +5,11 @@ import { isApiError } from '@/apiErrors'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import NotFoundView from './NotFoundView.vue'
 import FancyButton from '@/components/FancyButton.vue'
+import NoteEditor from '@/components/NoteEditor.vue'
 import ShareDialog from '@/components/ShareDialog.vue'
 import { ask } from '@/popup'
 import { useNoteEvents } from '@/useNoteEvents'
+import { debounce } from 'vue-debounce'
 
 const { id } = defineProps<{ id: string }>()
 const note = ref<null | NoteModel>(null)
@@ -54,6 +56,9 @@ function save(): Promise<void> {
   saves = saves.then(saveIfChanged)
   return saves
 }
+
+// Saves 2 seconds after typing stops
+const saveSoon = debounce(save, '2s')
 
 async function saveIfChanged() {
   if (note.value === null || conflict.value !== null || saveError.value === 'deleted') return
@@ -155,6 +160,7 @@ onMounted(() => window.addEventListener('beforeunload', warnBeforeClosing))
 onUnmounted(() => {
   window.removeEventListener('beforeunload', warnBeforeClosing)
   shown.abort()
+  saveSoon.cancel()
   save()
 })
 </script>
@@ -194,7 +200,11 @@ onUnmounted(() => {
     <p v-else-if="saveError === 'failed'" role="alert">
       Couldn't save, it is tried again when you type.
     </p>
-    <textarea v-model="noteContent" v-debounce:2s="save" :readonly="saveError === 'deleted'" />
+    <NoteEditor
+      v-model="noteContent"
+      :readonly="saveError === 'deleted'"
+      @update:model-value="saveSoon()"
+    />
     <p v-if="saving">Saving...</p>
     <p v-else-if="unsaved && !conflict && saveError === null">Unsaved changes</p>
   </template>
@@ -216,14 +226,5 @@ onUnmounted(() => {
   display: flex;
   gap: 16px;
   align-items: center;
-}
-
-textarea {
-  width: 100%;
-  min-height: 400px;
-  outline: none;
-  border: none;
-  background-color: var(--background);
-  color: var(--foreground);
 }
 </style>
