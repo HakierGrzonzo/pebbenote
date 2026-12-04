@@ -9,6 +9,8 @@ from fastapi.routing import APIRoute
 from .actions.router import action_router
 from .auth import get_current_user
 from .config import settings
+from .events.hub import EventHub
+from .events.router import events_router
 from .frontend import mount_frontend, watch_redirect_router
 from .instructions.router import instruction_router
 from .notes.exceptions import NoteDoesNotExist
@@ -36,7 +38,8 @@ async def lifespan(app: FastAPI):
     # The worker process starts the broker on its own
     if not broker.is_worker_process:
         await broker.startup()
-    yield
+    async with EventHub() as app.state.events:
+        yield
     if not broker.is_worker_process:
         await broker.shutdown()
 
@@ -92,6 +95,8 @@ for router in [note_router, note_share_router, action_router, instruction_router
         dependencies=[Depends(get_current_user)],
     )
 
+# Signs in with its first message, browsers can't set headers on a WebSocket
+app.include_router(events_router, prefix="/api")
 # The token in the URL is what gives access, joining needs a login too
 app.include_router(shared_api_router, prefix="/api")
 if settings.FRONTEND_URL and not settings.STATIC_DIR:

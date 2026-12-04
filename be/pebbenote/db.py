@@ -27,6 +27,13 @@ app_url = _url(settings.POSTGRES_APP_USER, settings.POSTGRES_APP_PASSWORD)
 async_engine = create_async_engine(app_url, echo=settings.POSTGRES_LOG_QUERIES)
 async_session = async_sessionmaker(async_engine, expire_on_commit=True)
 
+# Sees every user's rows. Only for looking up who to tell about a change, never
+# for reading or writing notes.
+owner_engine = create_async_engine(
+    owner_url, echo=settings.POSTGRES_LOG_QUERIES, pool_size=1
+)
+owner_session = async_sessionmaker(owner_engine)
+
 SET_USER = text("SELECT set_config('pebbenote.user', :user, true)")
 # The token of the share link a request came with, row level security shows
 # the note of a live link with it
