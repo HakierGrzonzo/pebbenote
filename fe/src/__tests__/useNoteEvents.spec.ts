@@ -62,17 +62,19 @@ describe('useNoteEvents', () => {
     expect(socket.sent).toEqual([JSON.stringify({ type: 'auth', token: 'token' })])
 
     socket.onmessage?.({
-      data: JSON.stringify({ type: 'note_changed', note_id: 'n1', version: 2 }),
+      data: JSON.stringify({ type: 'note_changed', note_id: 'n1', version: 2, title: 'T' }),
     })
     expect(first).toHaveBeenCalledExactlyOnceWith({
       type: 'note_changed',
       noteId: 'n1',
       version: 2,
+      title: 'T',
     })
     expect(second).toHaveBeenCalledExactlyOnceWith({
       type: 'note_changed',
       noteId: 'n1',
       version: 2,
+      title: 'T',
     })
 
     a.unmount()

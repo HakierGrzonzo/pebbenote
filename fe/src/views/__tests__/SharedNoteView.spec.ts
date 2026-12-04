@@ -125,7 +125,7 @@ describe('SharedNoteView', () => {
       ...note,
       content: 'Groceries\n- bread',
     })
-    emit({ type: 'note_changed', noteId: 'n1', version: 2 })
+    emit({ type: 'note_changed', noteId: 'n1', version: 2, title: 'T' })
     expect(wrapper.text()).not.toContain('Loading...')
     await flushPromises()
     expect(wrapper.get('.content').element.textContent).toBe('Groceries\n- bread')
