@@ -143,8 +143,6 @@ static void window_load(Window *window) {
 
   scroll_layer_add_child(s_scroll_layer, text_layer_get_layer(s_output_layer));
 
-  // Over the bottom of the note, taller on round screens so the text clears the edge
-
   // Show the cached note right away, the phone will replace it once it's ready
   if (load_notes()) {
     display_notes();

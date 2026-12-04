@@ -39,6 +39,8 @@ class ApplyActionTestCase(IsolatedAsyncioTestCase):
         self.kiq = self.enterContext(
             patch("pebbenote.actions.router.apply_action_task.kiq", AsyncMock())
         )
+        # The worker has its own connection, it must see the action
+        self.kiq.side_effect = lambda **_: self.session.commit.assert_awaited_once()
         self.client = await self.enterAsyncContext(
             httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
@@ -52,15 +54,12 @@ class ApplyActionTestCase(IsolatedAsyncioTestCase):
 
     async def test_queues_the_action_and_answers_at_once(self):
         self.service.enqueue_action.return_value = (self.action, ACTION_ID)
-        # The worker has its own connection, it must see the action
-        self.kiq.side_effect = lambda **_: self.session.commit.assert_awaited_once()
 
         response = await self.post()
 
         self.assertEqual(response.status_code, 202, response.text)
         self.assertEqual(response.json()["action"]["note_action_id"], str(ACTION_ID))
         self.assertEqual(response.headers["Location"], f"/api/note/{NOTE_ID}")
-        self.session.commit.assert_awaited_once()
         self.kiq.assert_awaited_once_with(action_id=str(ACTION_ID), owner="a user")
 
     async def test_starts_a_lost_head_of_the_queue(self):

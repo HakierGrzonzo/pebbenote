@@ -181,6 +181,7 @@ void comm_flush_and_exit(void) {
   }
 
   s_exit_requested = true;
+  cancel_sent_confirmation();
   display_text("Saving...");
   s_exit_timer = app_timer_register(EXIT_TIMEOUT_MS, exit_timeout, NULL);
   if (s_delete_timer != NULL) {
