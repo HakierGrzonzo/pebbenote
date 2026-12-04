@@ -46,27 +46,36 @@ class Subscriber:
     """
 
     def __init__(self) -> None:
-        self._changed: set[str] = set()
-        self._resync = False
-        self._wake = asyncio.Event()
+        # Done once there is something to tell: the changed note ids, or None
+        # when the socket has to resync
+        self._pending: asyncio.Future[set[str] | None] = _new_future()
 
     def note_changed(self, note_id: str) -> None:
-        self._changed.add(note_id)
-        self._wake.set()
+        if not self._pending.done():
+            self._pending.set_result(set())
+        if (changed := self._pending.result()) is not None:
+            changed.add(note_id)
 
     def resync(self) -> None:
-        self._resync = True
-        self._wake.set()
+        # A done result can't change, so a resync replaces it
+        if self._pending.done():
+            self._pending = _new_future()
+        self._pending.set_result(None)
 
     async def next(self) -> list[Event]:
-        await self._wake.wait()
-        self._wake.clear()
-        if self._resync:
-            self._resync = False
-            self._changed.clear()
+        # Shielded: a cancelled next() (the token timeout) must not cancel the
+        # future that note_changed() still sets
+        await asyncio.shield(self._pending)
+        # Read after waking, a resync may have replaced the future meanwhile
+        pending, self._pending = self._pending, _new_future()
+        changed = pending.result()
+        if changed is None:
             return [ResyncEvent()]
-        changed, self._changed = self._changed, set()
         return [NoteChangedEvent(note_id=n) for n in sorted(changed)]
+
+
+def _new_future() -> asyncio.Future:
+    return asyncio.get_running_loop().create_future()
 
 
 class EventHub:

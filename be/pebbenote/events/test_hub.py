@@ -40,6 +40,24 @@ class SubscriberTestCase(IsolatedAsyncioTestCase):
         subscriber.note_changed("a")
         self.assertEqual(await waiting, [NoteChangedEvent(note_id="a")])
 
+    async def test_resync_after_changes_while_waiting(self):
+        subscriber = Subscriber()
+        waiting = asyncio.create_task(subscriber.next())
+        await asyncio.sleep(0)
+        subscriber.note_changed("a")
+        subscriber.resync()
+        self.assertEqual(await waiting, [ResyncEvent()])
+
+    async def test_cancelled_next_keeps_working(self):
+        subscriber = Subscriber()
+        waiting = asyncio.create_task(subscriber.next())
+        await asyncio.sleep(0)
+        waiting.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await waiting
+        subscriber.note_changed("a")
+        self.assertEqual(await subscriber.next(), [NoteChangedEvent(note_id="a")])
+
 
 class EventHubTestCase(IsolatedAsyncioTestCase):
     """
