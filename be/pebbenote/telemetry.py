@@ -8,8 +8,11 @@ OTEL_{TRACES,METRICS,LOGS}_EXPORTER=none turns off one signal.
 FastAPI and the taskiq OpenTelemetryMiddleware use the global providers, so
 setting them here is enough to instrument requests and tasks. Queries,
 Redis (the broker) and httpx (the Ollama client) are instrumented here.
+Exported log bodies are JSON, so Grafana's json parser reads them; the console
+output stays plain text.
 """
 
+import json
 import logging
 import os
 
@@ -65,6 +68,28 @@ class SkipBackgroundCalls(Sampler):
         return "SkipBackgroundCalls"
 
 
+class DropWebsocketAttribute(logging.Filter):
+    """
+    websockets logs with a weakref proxy of the connection in `websocket`,
+    which OTel can't export as an attribute and which says nothing useful.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if hasattr(record, "websocket"):
+            del record.websocket
+        return True
+
+
+class JsonBodyFormatter(logging.Formatter):
+    """
+    The message as a JSON object. Level, logger, code location, trace ids and
+    stack traces are attributes of the exported record already.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        return json.dumps({"message": record.getMessage()})
+
+
 def telemetry_enabled() -> bool:
     return bool(os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT")) and (
         os.getenv("OTEL_SDK_DISABLED", "").lower() != "true"
@@ -107,6 +132,8 @@ def setup_telemetry() -> None:
         # Existing loggers get exported too, with the ids of the current span.
         # Root gets the app's loggers; uvicorn's own don't propagate to it.
         handler = LoggingHandler(logger_provider=logger_provider)
+        handler.addFilter(DropWebsocketAttribute())
+        handler.setFormatter(JsonBodyFormatter())
         for name in ("", "uvicorn", "uvicorn.access"):
             logging.getLogger(name).addHandler(handler)
 
