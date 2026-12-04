@@ -13,6 +13,7 @@ import {
 const keys = require("message_keys") as Record<string, number>;
 
 import { NoteSync } from "./noteSync";
+import { NoteEvents, eventsUrl } from "./noteEvents";
 import { PermissionWatcher, blockedPermissions } from "./permissions";
 import { DEFAULT_BASE, getBaseUrl, getStoredUrl, setBaseUrl } from "./config";
 import { handleConfigMessage, type ConfigReply } from "./configMessages";
@@ -35,13 +36,17 @@ function missingPermissions() {
 
 const permissionWatcher = new PermissionWatcher({
   blocked: missingPermissions,
-  onAllowed: () => sync.refresh(),
+  onAllowed: () => {
+    // The socket may be waiting long to try again
+    listen();
+    return sync.refresh();
+  },
 });
 
 // The watch shows directions for SignInRequired and PermissionRequired, text
 // otherwise
 async function sendFailure(e: unknown) {
-  if (e instanceof ApiError && e.status === 401) signOut();
+  if (e instanceof ApiError && e.status === 401) endSession();
   if (isAuthError(e)) {
     PebbleTS.sendAppMessage({ SignInRequired: 1 });
     return;
@@ -78,6 +83,33 @@ const sync = new NoteSync({
   onFailure: sendFailure,
 });
 
+// Follows changes of the notes made elsewhere, while signed in
+let events: NoteEvents | null = null;
+
+function listen() {
+  events?.stop();
+  events = new NoteEvents({
+    url: eventsUrl(getBaseUrl()),
+    auth: async () => {
+      try {
+        return { type: "auth", token: await getAccessToken() };
+      } catch (e) {
+        // The requests tell the watch to sign in
+        if (e instanceof NotSignedInError) return null;
+        throw e;
+      }
+    },
+    onEvent: (event) =>
+      event.type === "all" ? sync.resync() : sync.noteChanged(event.noteId),
+  });
+  events.start();
+}
+
+function endSession() {
+  signOut();
+  events?.stop();
+}
+
 // A sign in the user hasn't finished yet, reopening the page shows the same one
 let pendingSignIn: Promise<string | null> | null = null;
 
@@ -111,6 +143,7 @@ async function waitForSignIn(flow: DeviceFlow) {
   pendingSignIn = null;
   if (!signedIn) return;
   configPebble.sendConfigMessage?.({ type: "signedIn" });
+  listen();
   await sync.refresh();
 }
 
@@ -134,11 +167,14 @@ configPebble.addEventListener("configmessage", async (e) => {
       defaultUrl: DEFAULT_BASE,
       getStoredUrl,
       getBaseUrl,
-      setBaseUrl,
+      setBaseUrl: (url) => {
+        setBaseUrl(url);
+        listen();
+      },
       isSignedIn,
-      signOut,
+      signOut: endSession,
       handleAuthError: (error) => {
-        if (error instanceof ApiError && error.status === 401) signOut();
+        if (error instanceof ApiError && error.status === 401) endSession();
         return isAuthError(error);
       },
       beginSignIn,
@@ -151,6 +187,7 @@ configPebble.addEventListener("configmessage", async (e) => {
 
 Pebble.addEventListener("ready", async () => {
   console.log("App Started 2");
+  listen();
   await sync.refresh();
 
   Pebble.addEventListener("appmessage", async (e) => {
