@@ -69,7 +69,19 @@
 
 .pf-v5-c-button.pf-m-secondary {
   --pf-v5-c-button--m-secondary--Color: var(--pebbenote-cyan);
-  --pf-v5-c-button--m-secondary--BorderColor: var(--pebbenote-cyan);
+  --pf-v5-c-button--m-secondary--after--BorderColor: var(--pebbenote-cyan);
   --pf-v5-c-button--m-secondary--hover--Color: var(--pebbenote-teal);
-  --pf-v5-c-button--m-secondary--hover--BorderColor: var(--pebbenote-teal);
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--pebbenote-teal);
+  --pf-v5-c-button--m-secondary--focus--Color: var(--pebbenote-teal);
+  --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--pebbenote-teal);
+  --pf-v5-c-button--m-secondary--active--Color: var(--pebbenote-teal);
+  --pf-v5-c-button--m-secondary--active--after--BorderColor: var(--pebbenote-teal);
+}
+
+/* Square buttons. PatternFly draws the border on ::after with its own
+   radius, and the password toggle (pf-m-control) sets the radius again. */
+.pf-v5-c-button,
+.pf-v5-c-button.pf-m-control {
+  --pf-v5-c-button--BorderRadius: 0;
+  --pf-v5-c-button--after--BorderRadius: 0;
 }
