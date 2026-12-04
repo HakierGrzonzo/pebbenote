@@ -57,13 +57,13 @@ class NoteEventServiceTestCase(IsolatedAsyncioTestCase):
         events = self.service.events(Identity(user="user-a"))
         self.assertEqual(await anext(events), ReadyEvent())
 
-        self.hub.dispatch("other", NoteAudience(users={"user-b"}))
-        self.hub.dispatch("mine", NoteAudience(users={"user-a"}))
+        self.hub.dispatch({"other": NoteAudience(users={"user-b"})})
+        self.hub.dispatch({"mine": NoteAudience(users={"user-a"})})
         self.assertEqual(await anext(events), NoteChangedEvent(note_id="mine"))
 
         # Closing the generator unsubscribes
         await events.aclose()
-        self.assertEqual(self.hub._users, {})
+        self.assertEqual(self.hub._subscribers, {})
 
     async def test_events_end_when_the_token_expires(self):
         events = self.service.events(
@@ -73,4 +73,4 @@ class NoteEventServiceTestCase(IsolatedAsyncioTestCase):
         with self.assertRaises(TokenExpired):
             async with asyncio.timeout(2):
                 await anext(events)
-        self.assertEqual(self.hub._users, {})
+        self.assertEqual(self.hub._subscribers, {})

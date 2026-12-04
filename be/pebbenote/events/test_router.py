@@ -54,7 +54,7 @@ class NoteEventsTestCase(TestCase):
         # The hub lives on the event loop of the app
         assert self.client.portal is not None
         audience = NoteAudience(users=set(users), share_tokens=set(tokens))
-        self.client.portal.call(self.hub.dispatch, note_id, audience)
+        self.client.portal.call(self.hub.dispatch, {note_id: audience})
 
     def assert_closed_with(self, code: int, *messages) -> None:
         with self.client.websocket_connect("/api/events") as ws:
@@ -100,10 +100,10 @@ class NoteEventsTestCase(TestCase):
             ws.receive_json()
         # The handler unsubscribes when it notices, give it a moment
         for _ in range(100):
-            if not self.hub._users:
+            if not self.hub._subscribers:
                 break
             time.sleep(0.01)
-        self.assertEqual(self.hub._users, {})
+        self.assertEqual(self.hub._subscribers, {})
 
     def test_rejects_invalid_token(self):
         other_key_token = make_token(make_key())

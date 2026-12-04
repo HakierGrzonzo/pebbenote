@@ -99,11 +99,7 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
         await self.db.close()
 
     def subscriber(self, *, user=None, share_token=None) -> Subscriber:
-        subscriber = Subscriber()
-        self.enterContext(
-            self.hub.subscribe(subscriber, user=user, share_token=share_token)
-        )
-        return subscriber
+        return self.enterContext(self.hub.subscribe(user=user, share_token=share_token))
 
     async def add_revision(self, note_id) -> None:
         await self.db.execute(
@@ -179,8 +175,7 @@ class FailingLookupTestCase(IsolatedAsyncioTestCase):
             raise OSError("database is gone")
 
         hub = EventHub(audience=failing_lookup)
-        subscriber = Subscriber()
-        with hub.subscribe(subscriber, user=OWNER, share_token=None):
+        with hub.subscribe(user=OWNER, share_token=None) as subscriber:
             hub._on_notify(None, 0, "note_changed", str(uuid4()))
             async with asyncio.timeout(2):
                 self.assertEqual(await subscriber.next(), [ResyncEvent()])

@@ -72,8 +72,8 @@ class Subscriber:
 class EventHub:
     def __init__(self, audience: AudienceLookup = get_audience) -> None:
         self._audience = audience
-        self._users: dict[str, set[Subscriber]] = {}
-        self._tokens: dict[str, set[Subscriber]] = {}
+        # ("user", sub) or ("link", share token), so the two never collide
+        self._subscribers: dict[tuple[str, str], set[Subscriber]] = {}
         self._pending: set[str] = set()
         self._flush_task: asyncio.Task | None = None
         self._run_task: asyncio.Task | None = None
@@ -83,35 +83,33 @@ class EventHub:
 
     @contextmanager
     def subscribe(
-        self, subscriber: Subscriber, *, user: str | None, share_token: str | None
-    ) -> Iterator[None]:
+        self, *, user: str | None, share_token: str | None
+    ) -> Iterator[Subscriber]:
         """Registers the socket of a signed in user, or of a share link"""
-        registry, key = (
-            (self._users, user) if user is not None else (self._tokens, share_token)
-        )
-        assert key is not None
-        registry.setdefault(key, set()).add(subscriber)
+        key = ("user", user) if user is not None else ("link", share_token)
+        assert key[1] is not None
+        subscriber = Subscriber()
+        subscribers = self._subscribers.setdefault(key, set())
+        subscribers.add(subscriber)
         try:
-            yield
+            yield subscriber
         finally:
-            subscribers = registry[key]
             subscribers.discard(subscriber)
             if not subscribers:
-                del registry[key]
+                del self._subscribers[key]
 
-    def dispatch(self, note_id: str, audience: NoteAudience) -> None:
-        for user in audience.users:
-            for subscriber in self._users.get(user, ()):
-                subscriber.note_changed(note_id)
-        for token in audience.share_tokens:
-            for subscriber in self._tokens.get(token, ()):
-                subscriber.note_changed(note_id)
+    def dispatch(self, audience: dict[str, NoteAudience]) -> None:
+        for note_id, note in audience.items():
+            keys = [("user", u) for u in note.users]
+            keys += [("link", t) for t in note.share_tokens]
+            for key in keys:
+                for subscriber in self._subscribers.get(key, ()):
+                    subscriber.note_changed(note_id)
 
     def resync_all(self) -> None:
-        for registry in (self._users, self._tokens):
-            for subscribers in registry.values():
-                for subscriber in subscribers:
-                    subscriber.resync()
+        for subscribers in self._subscribers.values():
+            for subscriber in subscribers:
+                subscriber.resync()
 
     async def start(self) -> None:
         self._run_task = asyncio.create_task(self._run())
@@ -128,7 +126,6 @@ class EventHub:
     async def _run(self) -> None:
         """Listens, connecting again with a growing delay when it fails"""
         delay = 1.0
-        first = True
         while True:
             lost = asyncio.Event()
             try:
@@ -136,10 +133,9 @@ class EventHub:
                 self._connection.add_termination_listener(lambda _: lost.set())
                 await self._connection.add_listener(CHANNEL, self._on_notify)
                 self.listening.set()
-                if not first:
-                    # Whatever changed while nobody listened is lost
-                    self.resync_all()
-                first = False
+                # Whatever changed while nobody listened is lost. Nobody is
+                # subscribed yet on the first connect.
+                self.resync_all()
                 delay = 1.0
                 await lost.wait()
                 logger.warning("Lost the connection listening for note changes")
@@ -157,14 +153,11 @@ class EventHub:
         await asyncio.sleep(DEBOUNCE_SECONDS)
         note_ids, self._pending = self._pending, set()
         try:
-            audience = await self._audience(note_ids)
+            self.dispatch(await self._audience(note_ids))
         except (OSError, SQLAlchemyError):
             # Nobody knows who missed these changes
             logger.exception("Failed to look up who sees notes %s", note_ids)
             self.resync_all()
-        else:
-            for note_id in note_ids:
-                self.dispatch(note_id, audience.get(note_id, NoteAudience()))
         # Changes that arrived during the lookup
         if self._pending:
             self._flush_task = asyncio.create_task(self._flush())

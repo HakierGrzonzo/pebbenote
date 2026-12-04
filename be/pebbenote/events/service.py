@@ -92,10 +92,9 @@ class NoteEventService:
         Ready, then a change of every note the identity may see, until the
         token expires, which raises TokenExpired. Never ends otherwise.
         """
-        subscriber = Subscriber()
         with self.hub.subscribe(
-            subscriber, user=identity.user, share_token=identity.share_token
-        ):
+            user=identity.user, share_token=identity.share_token
+        ) as subscriber:
             yield ReadyEvent()
             while True:
                 for event in await self._next(subscriber, identity.expires_at):
