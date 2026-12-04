@@ -38,10 +38,8 @@ async def lifespan(app: FastAPI):
     # The worker process starts the broker on its own
     if not broker.is_worker_process:
         await broker.startup()
-    app.state.events = EventHub()
-    await app.state.events.start()
-    yield
-    await app.state.events.stop()
+    async with EventHub() as app.state.events:
+        yield
     if not broker.is_worker_process:
         await broker.shutdown()
 

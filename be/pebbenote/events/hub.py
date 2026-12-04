@@ -111,10 +111,11 @@ class EventHub:
             for subscriber in subscribers:
                 subscriber.resync()
 
-    async def start(self) -> None:
+    async def __aenter__(self) -> "EventHub":
         self._run_task = asyncio.create_task(self._run())
+        return self
 
-    async def stop(self) -> None:
+    async def __aexit__(self, *exc_info) -> None:
         for task in (self._run_task, self._flush_task):
             if task is not None:
                 task.cancel()

@@ -84,9 +84,7 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
             share_id,
         )
 
-        self.hub = EventHub()
-        await self.hub.start()
-        self.addAsyncCleanup(self.hub.stop)
+        self.hub = await self.enterAsyncContext(EventHub())
         async with asyncio.timeout(5):
             await self.hub.listening.wait()
 
