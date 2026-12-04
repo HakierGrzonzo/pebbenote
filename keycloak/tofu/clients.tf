@@ -22,13 +22,16 @@ resource "keycloak_openid_client" "web" {
   realm_id    = keycloak_realm.pebbenote.id
   client_id   = "pebbenote-web"
   access_type = "PUBLIC"
+  # The account console's link back to the app shows it
+  name = "PebbeNote"
 
   standard_flow_enabled        = true
   implicit_flow_enabled        = false
   direct_access_grants_enabled = false
   pkce_code_challenge_method   = "S256"
 
-  valid_redirect_uris             = [for url in var.web_urls : "${url}/auth/callback"]
+  # The root is where the account console's link back to the app leads
+  valid_redirect_uris             = flatten([for url in var.web_urls : ["${url}/auth/callback", "${url}/"]])
   valid_post_logout_redirect_uris = [for url in var.web_urls : "${url}/signed-out"]
   web_origins                     = var.web_urls
 

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { auth } from '@/auth'
+
+// Keycloak's account console, its referrer params show a link back to the app
+const accountUrl = `${import.meta.env.VITE_OIDC_ISSUER}/account?${new URLSearchParams({
+  referrer: 'pebbenote-web',
+  referrer_uri: `${window.location.origin}/`,
+})}`
 </script>
 
 <template>
@@ -9,6 +15,7 @@ import { auth } from '@/auth'
       <h1>PebbeNote</h1>
     </RouterLink>
     <div class="right-content">
+      <a :href="accountUrl">Account</a>
       <button type="button" @click="auth.signOut()">Log Out</button>
     </div>
   </nav>
@@ -51,5 +58,6 @@ nav {
 .right-content {
   display: flex;
   align-items: center;
+  gap: 16px;
 }
 </style>
