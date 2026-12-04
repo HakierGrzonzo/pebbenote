@@ -141,10 +141,9 @@ TOKEN=$(keycloak/get-token.sh alice pass1234)
 curl -H "Authorization: Bearer $TOKEN" localhost:8000/api/note/default
 ```
 
-`POST /api/action/` waits `ACTION_WAIT_SECONDS` for the LLM and answers `200` with
-the note, or `202` while it is still running: then poll `GET /api/note/default`
-until the action's `status` is no longer `pending`. An action queued behind
-another pending one of the same note gets its `202` at once.
+`POST /api/action/` queues the action and answers `202` at once: poll
+`GET /api/note/default` until the action's `status` is no longer `pending`.
+Clients follow the note through `WS /api/events` instead.
 
 Edits name the version they are based on (`base_version` in `PATCH /api/note/{id}`
 and `PUT /api/instruction/`, the `version` of the last GET); an outdated one is a

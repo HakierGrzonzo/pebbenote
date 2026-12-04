@@ -24,8 +24,6 @@ class ActionEditModel(BaseModel):
 
 
 class ActionAcceptedModel(BaseModel):
-    """The action is still being applied, poll the note for the result"""
+    """The action is queued, the note changes once it is applied"""
 
     action: ActionModel
-    # HTTP-date to send as If-Modified-Since while polling the note
-    note_last_modified: str

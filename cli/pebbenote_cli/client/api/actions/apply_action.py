@@ -8,7 +8,6 @@ from ...client import AuthenticatedClient, Client
 from ...models.action_accepted_model import ActionAcceptedModel
 from ...models.action_edit_model import ActionEditModel
 from ...models.http_validation_error import HTTPValidationError
-from ...models.note_model import NoteModel
 from ...types import Response
 
 
@@ -33,12 +32,7 @@ def _get_kwargs(
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> ActionAcceptedModel | HTTPValidationError | NoteModel | None:
-    if response.status_code == 200:
-        response_200 = NoteModel.from_dict(response.json())
-
-        return response_200
-
+) -> ActionAcceptedModel | HTTPValidationError | None:
     if response.status_code == 202:
         response_202 = ActionAcceptedModel.from_dict(response.json())
 
@@ -57,7 +51,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx.Response
-) -> Response[ActionAcceptedModel | HTTPValidationError | NoteModel]:
+) -> Response[ActionAcceptedModel | HTTPValidationError]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -70,7 +64,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient,
     body: ActionEditModel,
-) -> Response[ActionAcceptedModel | HTTPValidationError | NoteModel]:
+) -> Response[ActionAcceptedModel | HTTPValidationError]:
     """Apply Action
 
     Args:
@@ -81,7 +75,7 @@ def sync_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ActionAcceptedModel | HTTPValidationError | NoteModel]
+        Response[ActionAcceptedModel | HTTPValidationError]
     """
 
     kwargs = _get_kwargs(
@@ -99,7 +93,7 @@ def sync(
     *,
     client: AuthenticatedClient,
     body: ActionEditModel,
-) -> ActionAcceptedModel | HTTPValidationError | NoteModel | None:
+) -> ActionAcceptedModel | HTTPValidationError | None:
     """Apply Action
 
     Args:
@@ -110,7 +104,7 @@ def sync(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ActionAcceptedModel | HTTPValidationError | NoteModel
+        ActionAcceptedModel | HTTPValidationError
     """
 
     return sync_detailed(
@@ -123,7 +117,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
     body: ActionEditModel,
-) -> Response[ActionAcceptedModel | HTTPValidationError | NoteModel]:
+) -> Response[ActionAcceptedModel | HTTPValidationError]:
     """Apply Action
 
     Args:
@@ -134,7 +128,7 @@ async def asyncio_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ActionAcceptedModel | HTTPValidationError | NoteModel]
+        Response[ActionAcceptedModel | HTTPValidationError]
     """
 
     kwargs = _get_kwargs(
@@ -150,7 +144,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient,
     body: ActionEditModel,
-) -> ActionAcceptedModel | HTTPValidationError | NoteModel | None:
+) -> ActionAcceptedModel | HTTPValidationError | None:
     """Apply Action
 
     Args:
@@ -161,7 +155,7 @@ async def asyncio(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ActionAcceptedModel | HTTPValidationError | NoteModel
+        ActionAcceptedModel | HTTPValidationError
     """
 
     return (

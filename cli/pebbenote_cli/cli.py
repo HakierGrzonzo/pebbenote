@@ -20,7 +20,6 @@ from pebbenote_cli.client.api.notes import (
 )
 from pebbenote_cli.client.api.sharing import share_note
 from pebbenote_cli.client.models import (
-    ActionAcceptedModel,
     ActionEditModel,
     InstructionsEditModel,
     NoteAccess,
@@ -167,22 +166,15 @@ def cmd_instructions(config, args):
 
 
 def cmd_action(config, args):
-    result = api.call(
+    api.call(
         config,
         apply_action,
         body=ActionEditModel(note_id=args.note, action=" ".join(args.text)),
     )
-    if isinstance(result, ActionAcceptedModel):
-        print(
-            "Action is still being applied; "
-            "the note will be updated in the background.",
-            file=sys.stderr,
-        )
-        return
-    print("Action applied.", file=sys.stderr)
-    sys.stdout.write(result.content)
-    if result.content and not result.content.endswith("\n"):
-        sys.stdout.write("\n")
+    print(
+        "Action queued; the note will be updated in the background.",
+        file=sys.stderr,
+    )
 
 
 def complete_note_ids(**_kwargs):
