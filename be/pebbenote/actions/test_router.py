@@ -52,6 +52,8 @@ class ApplyActionTestCase(IsolatedAsyncioTestCase):
 
     async def test_queues_the_action_and_answers_at_once(self):
         self.service.enqueue_action.return_value = (self.action, ACTION_ID)
+        # The worker has its own connection, it must see the action
+        self.kiq.side_effect = lambda **_: self.session.commit.assert_awaited_once()
 
         response = await self.post()
 
