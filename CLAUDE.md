@@ -5,6 +5,15 @@ Monorepo: `be/` (FastAPI backend, Postgres, taskiq worker, Ollama), `cli/`
 frontend), `keycloak/` (realm and local auth helpers). See `README.md` for
 running the stack.
 
+## Workflow
+
+- Start every change, however small, on a new branch off an up-to-date
+  `master` (`git switch master && git pull && git switch -c <short-name>`).
+  Never commit to `master` directly.
+- Finish by running the checks from Testing for the parts touched, pushing
+  the branch and opening a PR against `master` with `gh pr create`. Don't
+  merge it, the user does.
+
 ## Testing
 
 CI (`.github/workflows/ci.yml`) runs nine jobs: pre-commit, backend tests,
