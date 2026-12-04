@@ -4,7 +4,6 @@
 /* eslint-disable */
 import type { ActionAcceptedModel } from "../models/ActionAcceptedModel";
 import type { ActionEditModel } from "../models/ActionEditModel";
-import type { NoteModel } from "../models/NoteModel";
 import type { CancelablePromise } from "../core/CancelablePromise";
 import type { BaseHttpRequest } from "../core/BaseHttpRequest";
 export class ActionsService {
@@ -12,13 +11,12 @@ export class ActionsService {
   /**
    * Apply Action
    * @param requestBody
-   * @returns NoteModel Successful Response
-   * @returns ActionAcceptedModel Still applying, poll the note with If-Modified-Since
+   * @returns ActionAcceptedModel Queued, the note changes once it is applied
    * @throws ApiError
    */
   public applyAction(
     requestBody: ActionEditModel,
-  ): CancelablePromise<NoteModel | ActionAcceptedModel> {
+  ): CancelablePromise<ActionAcceptedModel> {
     return this.httpRequest.request({
       method: "POST",
       url: "/api/action/",

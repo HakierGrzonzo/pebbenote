@@ -27,12 +27,11 @@
     "messageKeys": [
       "Dictation",
       "DeleteLine",
-      "Vibe",
       "Result[20]",
       "NumberOfLines",
       "SignInRequired",
       "Status",
-      "Processing",
+      "Sent",
       "SwitchNote",
       "PermissionRequired"
     ],
