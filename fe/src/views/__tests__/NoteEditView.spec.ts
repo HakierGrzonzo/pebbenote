@@ -318,15 +318,15 @@ describe('NoteEditView', () => {
       version: 2,
     }
 
-    async function changed(wrapper: Awaited<ReturnType<typeof open>>, note: NoteViewModel) {
+    async function changed(note: NoteViewModel) {
       vi.mocked(apiClient.notes.getNoteById).mockResolvedValue(note)
-      emit({ type: 'note_changed', noteId: 'n1' })
+      emit({ type: 'note_changed', noteId: 'n1', version: note.version })
       await flushPromises()
     }
 
     it('shows their text', async () => {
       const wrapper = await open()
-      await changed(wrapper, theirs)
+      await changed(theirs)
       expect(apiClient.notes.getNoteById).toHaveBeenLastCalledWith('n1')
       expect(wrapper.get('h2').text()).toBe('Shopping')
       expect(wrapper.get('textarea').element.value).toBe('milk, bread')
@@ -345,24 +345,21 @@ describe('NoteEditView', () => {
 
     it('ignores other notes', async () => {
       await open()
-      emit({ type: 'note_changed', noteId: 'n2' })
+      emit({ type: 'note_changed', noteId: 'n2', version: 2 })
       await flushPromises()
       expect(apiClient.notes.getNoteById).toHaveBeenCalledOnce()
     })
 
-    it('keeps typed text, with a new title', async () => {
-      const wrapper = await open()
-      await wrapper.get('textarea').setValue('milk, eggs')
-      await changed(wrapper, { ...loaded, title: 'Shopping' })
-      expect(wrapper.get('h2').text()).toBe('Shopping')
-      expect(wrapper.get('textarea').element.value).toBe('milk, eggs')
-      expect(wrapper.find('dialog[open]').exists()).toBe(false)
+    it('does not refetch a version it has', async () => {
+      await open()
+      await changed({ ...loaded, title: 'Shopping' })
+      expect(apiClient.notes.getNoteById).toHaveBeenCalledOnce()
     })
 
     it('asks before replacing typed text', async () => {
       const wrapper = await open()
       await wrapper.get('textarea').setValue('milk, eggs')
-      await changed(wrapper, theirs)
+      await changed(theirs)
       expect(wrapper.get('[role=alert]').text()).toContain('changed somewhere else')
       await answerPopup(wrapper, 'Load theirs')
       expect(wrapper.get('textarea').element.value).toBe('milk, bread')
@@ -370,7 +367,20 @@ describe('NoteEditView', () => {
       expect(apiClient.notes.editNoteById).not.toHaveBeenCalled()
     })
 
-    it('waits for a save, and takes its echo for no change', async () => {
+    it('does not refetch after its own save', async () => {
+      vi.mocked(apiClient.notes.editNoteById).mockResolvedValue({
+        ...saved,
+        content: 'milk, eggs',
+        version: 2,
+      })
+      const wrapper = await open()
+      await type(wrapper, 'milk, eggs')
+      await changed({ ...loaded, content: 'milk, eggs', version: 2 })
+      expect(apiClient.notes.getNoteById).toHaveBeenCalledOnce()
+      expect(wrapper.get('textarea').element.value).toBe('milk, eggs')
+    })
+
+    it('waits for a save, and takes its echo during it for no change', async () => {
       let finishSave!: (note: NoteModel) => void
       vi.mocked(apiClient.notes.editNoteById).mockImplementationOnce(
         () => new Promise((resolve) => (finishSave = resolve)) as never,
@@ -378,12 +388,11 @@ describe('NoteEditView', () => {
       const wrapper = await open()
       await type(wrapper, 'milk, eggs')
       const ours = { ...loaded, content: 'milk, eggs', version: 2 }
-      await changed(wrapper, ours)
-      expect(apiClient.notes.getNoteById).toHaveBeenCalledOnce()
+      await changed(ours)
 
       finishSave(ours)
       await flushPromises()
-      expect(apiClient.notes.getNoteById).toHaveBeenCalledTimes(2)
+      expect(apiClient.notes.getNoteById).toHaveBeenCalledOnce()
       expect(wrapper.find('dialog[open]').exists()).toBe(false)
       expect(wrapper.get('textarea').element.value).toBe('milk, eggs')
     })
@@ -396,14 +405,15 @@ describe('NoteEditView', () => {
       })
       const wrapper = await open()
       await type(wrapper, 'a')
-      await changed(wrapper, theirs)
+      await changed(theirs)
+      expect(apiClient.notes.getNoteById).toHaveBeenCalledOnce()
       expect(wrapper.get('textarea').element.value).toBe('a')
     })
 
     it('says when the note was deleted', async () => {
       const wrapper = await open()
       vi.mocked(apiClient.notes.getNoteById).mockRejectedValue(apiError(404))
-      emit({ type: 'note_changed', noteId: 'n1' })
+      emit({ type: 'note_changed', noteId: 'n1', version: 2 })
       await flushPromises()
       expect(wrapper.get('[role=alert]').text()).toContain('This note was deleted')
     })
@@ -411,7 +421,7 @@ describe('NoteEditView', () => {
     it('keeps the note when it can not reload', async () => {
       const wrapper = await open()
       vi.mocked(apiClient.notes.getNoteById).mockRejectedValue(apiError(500))
-      emit({ type: 'note_changed', noteId: 'n1' })
+      emit({ type: 'note_changed', noteId: 'n1', version: 2 })
       await flushPromises()
       expect(wrapper.find('[role=alert]').exists()).toBe(false)
       expect(wrapper.get('textarea').element.value).toBe('milk')

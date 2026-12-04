@@ -225,7 +225,7 @@ describe('HomeView', () => {
     await flushPromises()
 
     vi.mocked(apiClient.notes.listNotes).mockResolvedValue([groceries, todo])
-    emit({ type: 'note_changed', noteId: 'n2' })
+    emit({ type: 'note_changed', noteId: 'n2', version: 2 })
     await flushPromises()
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
     expect(wrapper.text()).not.toContain('Loading...')

@@ -81,15 +81,18 @@ async function saveIfChanged() {
   }
 }
 
-// The note changed somewhere else, like a dictation on the watch
-function reload(): Promise<void> {
-  saves = saves.then(reloadNote)
+// The note changed somewhere else, like a dictation on the watch. Without a
+// version anything shown may have.
+function reload(version?: number): Promise<void> {
+  saves = saves.then(() => reloadNote(version))
   return saves
 }
 
-async function reloadNote() {
+async function reloadNote(version?: number) {
   const current = note.value
   if (current === null || saveError.value === 'deleted') return
+  // Like the echo of our own save, which was ahead of it in the line
+  if (version !== undefined && version <= current.version) return
   let fetched: NoteModel
   try {
     fetched = await apiClient.notes.getNoteById(current.note_id)
@@ -117,7 +120,8 @@ async function reloadNote() {
 }
 
 useNoteEvents((event) => {
-  if (event.type === 'all' || event.noteId === note.value?.note_id) reload()
+  if (event.type === 'all') reload()
+  else if (event.noteId === note.value?.note_id) reload(event.version)
 })
 
 async function askAboutConflict() {

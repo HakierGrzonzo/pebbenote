@@ -196,11 +196,11 @@ describe('NoteSharing', () => {
       .mockResolvedValueOnce({ links: [editLink], members: [friend] })
     const wrapper = await open()
 
-    emit({ type: 'note_changed', noteId: 'n2' })
+    emit({ type: 'note_changed', noteId: 'n2', version: 2 })
     await flushPromises()
     expect(apiClient.sharing.getNoteSharing).toHaveBeenCalledOnce()
 
-    emit({ type: 'note_changed', noteId: 'n1' })
+    emit({ type: 'note_changed', noteId: 'n1', version: 2 })
     await flushPromises()
     expect(wrapper.get('.members').text()).toContain('alice')
   })

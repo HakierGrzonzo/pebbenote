@@ -1,8 +1,12 @@
 // A client of WS /api/events, which tells which notes changed. Events carry
-// only the note id: the views refetch the note through the normal routes.
+// the note id and the version of its text: the views refetch the note through
+// the normal routes.
 
-/** A note changed, or anything shown may have (signed in again, events lost) */
-export type NoteEvent = { type: 'note_changed'; noteId: string } | { type: 'all' }
+/**
+ * A note changed, its text is at version, or anything shown may have (signed
+ * in again, events lost)
+ */
+export type NoteEvent = { type: 'note_changed'; noteId: string; version: number } | { type: 'all' }
 
 export type AuthMessage = { type: 'auth'; token: string } | { type: 'auth'; share_token: string }
 
@@ -101,7 +105,7 @@ export class NoteEvents {
   }
 
   private receive(open: Open, data: unknown): void {
-    let event: { type?: unknown; note_id?: unknown }
+    let event: { type?: unknown; note_id?: unknown; version?: unknown }
     try {
       event = JSON.parse(String(data))
     } catch {
@@ -113,8 +117,12 @@ export class NoteEvents {
       this.options.onEvent({ type: 'all' })
     } else if (event.type === 'resync') {
       this.options.onEvent({ type: 'all' })
-    } else if (event.type === 'note_changed' && typeof event.note_id === 'string') {
-      this.options.onEvent({ type: 'note_changed', noteId: event.note_id })
+    } else if (
+      event.type === 'note_changed' &&
+      typeof event.note_id === 'string' &&
+      typeof event.version === 'number'
+    ) {
+      this.options.onEvent({ type: 'note_changed', noteId: event.note_id, version: event.version })
     }
   }
 
