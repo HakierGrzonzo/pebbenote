@@ -12,6 +12,7 @@ Exported log bodies are JSON, so Grafana's json parser reads them; the console
 output stays plain text.
 """
 
+import copy
 import json
 import logging
 import os
@@ -72,12 +73,15 @@ class DropWebsocketAttribute(logging.Filter):
     """
     websockets logs with a weakref proxy of the connection in `websocket`,
     which OTel can't export as an attribute and which says nothing useful.
+    Returns a copy without it, the other handlers get the record unchanged.
     """
 
-    def filter(self, record: logging.LogRecord) -> bool:
-        if hasattr(record, "websocket"):
-            del record.websocket
-        return True
+    def filter(self, record: logging.LogRecord) -> bool | logging.LogRecord:
+        if not hasattr(record, "websocket"):
+            return True
+        record = copy.copy(record)
+        del record.websocket
+        return record
 
 
 class JsonBodyFormatter(logging.Formatter):

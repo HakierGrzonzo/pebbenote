@@ -20,8 +20,12 @@ class DropWebsocketAttributeTestCase(TestCase):
     def test_drops_the_proxy(self):
         connection = Connection()
         record = make_record("connection open", websocket=weakref.proxy(connection))
-        self.assertTrue(DropWebsocketAttribute().filter(record))
-        self.assertFalse(hasattr(record, "websocket"))
+        exported = DropWebsocketAttribute().filter(record)
+        self.assertIsInstance(exported, logging.LogRecord)
+        self.assertFalse(hasattr(exported, "websocket"))
+        self.assertEqual(exported.getMessage(), "connection open")
+        # Other handlers still get the original record
+        self.assertTrue(hasattr(record, "websocket"))
 
     def test_keeps_other_records(self):
         record = make_record("hello", user="alice")
