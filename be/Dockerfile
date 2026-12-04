@@ -9,7 +9,7 @@ COPY ./poetry.lock ./pyproject.toml ./
 RUN poetry config virtualenvs.in-project true --local
 RUN poetry install --no-root
 COPY . .
-ENTRYPOINT poetry run uvicorn pebbenote:app --host 0.0.0.0 --port 80 --proxy-headers
+ENTRYPOINT poetry run uvicorn pebbenote:app --host 0.0.0.0 --port 80 --no-access-log --proxy-headers
 
 # The web frontend, from the `fe` build context (fe/ in the compose files)
 FROM node:24 AS fe-build

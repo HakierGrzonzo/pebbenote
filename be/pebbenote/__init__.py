@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.routing import APIRoute
 
+from .access_log import AccessLogMiddleware
 from .actions.router import action_router
 from .auth import get_current_user
 from .config import settings
@@ -64,6 +65,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Outermost, so it logs what the client got
+app.add_middleware(AccessLogMiddleware)
 
 
 if is_local:

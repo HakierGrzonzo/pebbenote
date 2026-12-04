@@ -106,8 +106,10 @@ def setup_telemetry() -> None:
         set_logger_provider(logger_provider)
         # Existing loggers get exported too, with the ids of the current span.
         # Root gets the app's loggers; uvicorn's own don't propagate to it.
+        # Not uvicorn.access: a handler there turns the access log back on,
+        # pebbenote.access_log replaces it.
         handler = LoggingHandler(logger_provider=logger_provider)
-        for name in ("", "uvicorn", "uvicorn.access"):
+        for name in ("", "uvicorn"):
             logging.getLogger(name).addHandler(handler)
 
     # On the driver, the SQLAlchemy instrumentation doesn't support 2.1 yet

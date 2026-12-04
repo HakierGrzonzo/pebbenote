@@ -100,7 +100,7 @@ services:
       redis:
         condition: service_healthy
     restart: on-failure
-    entrypoint: poetry run uvicorn pebbenote:app --host 0.0.0.0 --port 8000 --reload
+    entrypoint: poetry run uvicorn pebbenote:app --host 0.0.0.0 --port 8000 --no-access-log --reload
 
   fe-dev:
     build:
