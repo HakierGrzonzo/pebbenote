@@ -58,6 +58,9 @@ services:
     command: start-dev
     ports:
       - "8080:8080"
+    volumes:
+      # The login pages' look, the realm picks it with login_theme
+      - ./keycloak/themes/pebbenote:/opt/keycloak/themes/pebbenote:ro
     environment:
       KC_DB: postgres
       KC_DB_URL_HOST: db

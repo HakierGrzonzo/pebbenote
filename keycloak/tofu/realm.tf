@@ -2,6 +2,11 @@ resource "keycloak_realm" "pebbenote" {
   realm   = "pebbenote"
   enabled = true
 
+  # The sign-in pages' title and look, the theme is keycloak/themes/pebbenote,
+  # mounted into the container by docker compose
+  display_name = "PebbeNote"
+  login_theme  = "pebbenote"
+
   default_signature_algorithm = "RS256"
   access_token_lifespan       = "10m"
   revoke_refresh_token        = true

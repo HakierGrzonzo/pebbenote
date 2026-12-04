@@ -127,6 +127,10 @@ settings and the `TF_VAR_smtp_*` mail server, login and addresses from `keycloak
 `keycloak/.env.prod.example`),
 and check `keycloak/tofu.sh dev plan` shows no changes after. Keep only the
 real clients there, `get-token.sh` makes the `pebbenote-dev` client itself.
+The sign-in pages' look is the `pebbenote` login theme in
+`keycloak/themes/pebbenote/` (extends `keycloak.v2`, PatternFly 5 variables in
+`resources/css/pebbenote.css`), mounted into the container by compose;
+`start-dev` doesn't cache themes, so a reload shows CSS edits.
 
 Get a token with password login (local only, creates the `pebbenote-dev`
 client and the user through the Keycloak admin API when missing):

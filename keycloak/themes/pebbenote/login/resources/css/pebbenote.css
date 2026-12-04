@@ -1,0 +1,87 @@
+/* The web app's palette and font, see fe/src/App.vue */
+@import url('https://fonts.googleapis.com/css2?family=Karla:ital,wght@0,200..800;1,200..800&display=swap');
+
+:root {
+  color-scheme: dark;
+
+  --pebbenote-background: #121216;
+  --pebbenote-card: #1b1b21;
+  --pebbenote-input: #121216;
+  --pebbenote-foreground: #cfdcde;
+  --pebbenote-muted: #909a9b;
+  --pebbenote-blue: #1c78a2;
+  --pebbenote-blue-hover: #208bb9;
+  --pebbenote-cyan: #26b2d7;
+  --pebbenote-teal: #23cb9f;
+
+  --keycloak-card-top-color: var(--pebbenote-teal);
+}
+
+:root.pf-v5-theme-dark {
+  --pf-v5-global--FontFamily--text: Karla, sans-serif;
+  --pf-v5-global--FontFamily--heading: Karla, sans-serif;
+  --pf-v5-global--FontFamily--redhat-updated--heading--sans-serif: Karla, sans-serif;
+  --pf-v5-global--FontFamily--redhat-updated--sans-serif: Karla, sans-serif;
+
+  --pf-v5-global--BackgroundColor--100: var(--pebbenote-card);
+  --pf-v5-global--BackgroundColor--200: var(--pebbenote-background);
+  --pf-v5-global--BackgroundColor--dark-100: var(--pebbenote-background);
+  --pf-v5-global--Color--100: var(--pebbenote-foreground);
+  --pf-v5-global--Color--200: var(--pebbenote-muted);
+
+  --pf-v5-global--primary-color--100: var(--pebbenote-blue);
+  --pf-v5-global--primary-color--200: var(--pebbenote-blue-hover);
+  --pf-v5-global--link--Color: var(--pebbenote-cyan);
+  --pf-v5-global--link--Color--hover: var(--pebbenote-teal);
+  --pf-v5-global--active-color--100: var(--pebbenote-cyan);
+}
+
+/* Plain background instead of Keycloak's picture */
+.login-pf body {
+  background: var(--pebbenote-background);
+}
+
+.pf-v5-c-login__main {
+  --pf-v5-c-login__main--BackgroundColor: var(--pebbenote-card);
+}
+
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: var(--pebbenote-input);
+}
+
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--pebbenote-blue);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--pebbenote-blue-hover);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--pebbenote-blue-hover);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--pebbenote-blue-hover);
+  --pf-v5-c-button--m-primary--Color: #ffffff;
+}
+
+/* The realm's display name, like the web app's nav bar title */
+#kc-header-wrapper {
+  font-family: Karla, sans-serif;
+  font-weight: 700;
+  font-size: 36px;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--pebbenote-foreground) !important;
+}
+
+.pf-v5-c-button.pf-m-secondary {
+  --pf-v5-c-button--m-secondary--Color: var(--pebbenote-cyan);
+  --pf-v5-c-button--m-secondary--after--BorderColor: var(--pebbenote-cyan);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--pebbenote-teal);
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--pebbenote-teal);
+  --pf-v5-c-button--m-secondary--focus--Color: var(--pebbenote-teal);
+  --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--pebbenote-teal);
+  --pf-v5-c-button--m-secondary--active--Color: var(--pebbenote-teal);
+  --pf-v5-c-button--m-secondary--active--after--BorderColor: var(--pebbenote-teal);
+}
+
+/* Square buttons. PatternFly draws the border on ::after with its own
+   radius, and the password toggle (pf-m-control) sets the radius again. */
+.pf-v5-c-button,
+.pf-v5-c-button.pf-m-control {
+  --pf-v5-c-button--BorderRadius: 0;
+  --pf-v5-c-button--after--BorderRadius: 0;
+}
