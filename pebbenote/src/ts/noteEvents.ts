@@ -1,10 +1,13 @@
 // A client of WS /api/events, which tells which notes changed. Events carry
-// only the note id: the note is refetched through the normal routes. The same
-// as fe/src/noteEvents.ts.
+// the note id and the version of its text: the note is refetched through the
+// normal routes. The same as fe/src/noteEvents.ts.
 
-/** A note changed, or anything shown may have (signed in again, events lost) */
+/**
+ * A note changed, its text is at version, or anything shown may have (signed
+ * in again, events lost)
+ */
 export type NoteEvent =
-  | { type: "note_changed"; noteId: string }
+  | { type: "note_changed"; noteId: string; version: number }
   | { type: "all" };
 
 export type AuthMessage =
@@ -107,7 +110,7 @@ export class NoteEvents {
   }
 
   private receive(open: Open, data: unknown): void {
-    let event: { type?: unknown; note_id?: unknown };
+    let event: { type?: unknown; note_id?: unknown; version?: unknown };
     try {
       event = JSON.parse(String(data));
     } catch {
@@ -121,9 +124,14 @@ export class NoteEvents {
       this.options.onEvent({ type: "all" });
     } else if (
       event.type === "note_changed" &&
-      typeof event.note_id === "string"
+      typeof event.note_id === "string" &&
+      typeof event.version === "number"
     ) {
-      this.options.onEvent({ type: "note_changed", noteId: event.note_id });
+      this.options.onEvent({
+        type: "note_changed",
+        noteId: event.note_id,
+        version: event.version,
+      });
     }
   }
 

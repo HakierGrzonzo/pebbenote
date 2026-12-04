@@ -100,7 +100,9 @@ function listen() {
       }
     },
     onEvent: (event) =>
-      event.type === "all" ? sync.resync() : sync.noteChanged(event.noteId),
+      event.type === "all"
+        ? sync.resync()
+        : sync.noteChanged(event.noteId, event.version),
   });
   events.start();
 }

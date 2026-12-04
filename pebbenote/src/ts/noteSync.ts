@@ -110,11 +110,12 @@ export class NoteSync {
     }
   }
 
-  // A note changed somewhere else, like the web app or the AI
-  noteChanged(noteId: string) {
-    // Other notes may have been made the default, but then the shown one
-    // changed too
-    if (noteId === this.shown.noteId) return this.update();
+  // The text of a note changed to version somewhere else, like the web app
+  // or the AI. Versions the watch has, like after its own edits, are skipped.
+  noteChanged(noteId: string, version: number) {
+    if (noteId === this.shown.noteId && version > this.shown.version) {
+      return this.update();
+    }
   }
 
   // Changes may have been missed

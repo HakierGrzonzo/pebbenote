@@ -106,13 +106,13 @@ describe("NoteEvents", () => {
   it("passes the events on", async () => {
     start();
     const socket = await signedIn();
-    socket.receive({ type: "note_changed", note_id: "n1" });
+    socket.receive({ type: "note_changed", note_id: "n1", version: 2 });
     socket.receive({ type: "resync" });
     socket.receive({ type: "something new" });
     socket.onmessage?.({ data: "not json" });
     assert.deepEqual(events, [
       { type: "all" },
-      { type: "note_changed", noteId: "n1" },
+      { type: "note_changed", noteId: "n1", version: 2 },
       { type: "all" },
     ]);
   });
