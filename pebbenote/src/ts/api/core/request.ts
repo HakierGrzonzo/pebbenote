@@ -230,7 +230,7 @@ export const sendRequest = async (
   xhr.open(options.method, url, true);
   xhr.withCredentials = config.WITH_CREDENTIALS;
   // A request that never settles would hold up every dictation queued
-  // behind it. Above the backend's ACTION_WAIT_SECONDS.
+  // behind it.
   xhr.timeout = REQUEST_TIMEOUT_MS;
 
   Object.entries(headers).forEach(([key, value]) => {

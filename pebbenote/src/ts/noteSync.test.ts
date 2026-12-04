@@ -3,7 +3,6 @@ import { beforeEach, describe, it } from "node:test";
 
 import {
   ActionEditModel,
-  ActionModel,
   ActionStatus,
   ApiError,
   NoteAccess,
@@ -13,9 +12,6 @@ import {
 } from "./api";
 import type { ApiRequestOptions } from "./api/core/ApiRequestOptions";
 import { ActionsApi, NoteSync, NotesApi, WatchMessage } from "./noteSync";
-
-// Lets pending promise callbacks and awaits run
-const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 function apiError(status: number, body: unknown = null) {
   const request: ApiRequestOptions = { method: "GET", url: "" };
@@ -32,18 +28,6 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function action(noteId: string, status: ActionStatus): ActionModel {
-  const now = new Date().toISOString();
-  return {
-    note_action_id: `${noteId}-action`,
-    note_id: noteId,
-    action: "something",
-    status,
-    created_at: now,
-    updated_at: now,
-  };
-}
-
 function toModel(note: NoteViewModel): NoteModel {
   const { note_id, content, title, is_default, updated_at, version, access } =
     note;
@@ -58,7 +42,6 @@ class Fake {
   failures: unknown[] = [];
   edits: string[] = [];
   appliedTo: string[] = [];
-  private sleeping: (() => void)[] = [];
 
   addNote(note_id: string, content: string, version = 1) {
     this.notes.push({
@@ -82,7 +65,7 @@ class Fake {
     return note;
   }
 
-  // Changes a note like the backend would, for the poller to notice
+  // Changes a note like the backend would
   change(id: string, changes: Partial<NoteViewModel>) {
     const note = this.note(id);
     Object.assign(note, changes);
@@ -118,15 +101,20 @@ class Fake {
     applyAction: async (payload: ActionEditModel) => this.applyAction(payload),
   };
 
-  // Applies a dictation right away: the 200 answer
+  // Queues a dictation, the AI applies it later
   async applyAction({ note_id, action }: ActionEditModel) {
     this.appliedTo.push(note_id);
-    const note = this.note(note_id);
-    this.change(note.note_id, {
-      content: `${note.content}\n${action}`,
-      version: note.version + 1,
-    });
-    return toModel(note);
+    const now = new Date().toISOString();
+    return {
+      action: {
+        note_action_id: `${note_id}-action`,
+        note_id,
+        action,
+        status: ActionStatus.PENDING,
+        created_at: now,
+        updated_at: now,
+      },
+    };
   }
 
   sync = new NoteSync({
@@ -134,14 +122,7 @@ class Fake {
     send: (message) => this.sent.push(message),
     encode: (content) => ({ Content: content }),
     onFailure: (e) => this.failures.push(e),
-    sleep: () => new Promise<void>((resolve) => this.sleeping.push(resolve)),
   });
-
-  // Ends the poll interval of every poller
-  async tick() {
-    for (const wake of this.sleeping.splice(0)) wake();
-    await flush();
-  }
 
   // What the watch shows: the last note sent
   get shown() {
@@ -234,61 +215,37 @@ describe("after a switch", () => {
     await dictations;
 
     assert.deepEqual(fake.appliedTo, ["a", "a"]);
-    assert.equal(fake.note("a").content, "A\none\ntwo");
     assert.equal(fake.shown, "B");
-  });
-
-  it("polls the new note while the old poller sleeps", async () => {
-    fake.change("a", { actions: [action("a", ActionStatus.PENDING)] });
-    fake.change("b", { actions: [action("b", ActionStatus.PENDING)] });
-    await fake.sync.refresh();
-    assert.equal(fake.sync.polling, "a");
-
-    await fake.sync.switchNote(1);
-    assert.equal(fake.sync.polling, "b");
-
-    // The old poller stops, the new one keeps its claim
-    await fake.tick();
-    assert.equal(fake.sync.polling, "b");
-
-    fake.change("b", {
-      content: "B done",
-      version: 2,
-      actions: [action("b", ActionStatus.DONE)],
-    });
-    await fake.tick();
-
-    assert.equal(fake.shown, "B done");
-    assert.deepEqual(fake.last, { Content: "B done", Vibe: 1, Processing: 0 });
-    assert.equal(fake.sync.polling, null);
   });
 });
 
-describe("sending notes", () => {
-  it("drops an older version of the shown note", async () => {
-    fake.change("a", { version: 3 });
+describe("queueDictation", () => {
+  it("confirms a sent dictation, the note changes later", async () => {
     await fake.sync.refresh();
-    fake.actionsApi.applyAction = async () => ({
-      ...toModel(fake.note("a")),
-      content: "stale",
-      version: 2,
-    });
+    let fetched = 0;
+    const getNoteById = fake.notesApi.getNoteById;
+    fake.notesApi.getNoteById = (id, since) => {
+      fetched++;
+      return getNoteById(id, since);
+    };
 
-    await fake.sync.queueDictation("x");
+    await fake.sync.queueDictation("add milk");
 
-    assert.equal(fake.sent.length, 1);
-    assert.equal(fake.shown, "A");
+    assert.deepEqual(fake.appliedTo, ["a"]);
+    assert.deepEqual(fake.last, { Sent: 1 });
+    assert.equal(fetched, 0);
   });
 
-  it("reports a failed action as such", async () => {
-    fake.change("a", { actions: [action("a", ActionStatus.PENDING)] });
+  it("reports a failed request", async () => {
     await fake.sync.refresh();
+    fake.actionsApi.applyAction = async () => {
+      throw apiError(500);
+    };
 
-    fake.change("a", { actions: [action("a", ActionStatus.FAILED)] });
-    await fake.tick();
+    await fake.sync.queueDictation("add milk");
 
-    assert.deepEqual(fake.last, { Status: "AI failed, try again" });
-    assert.equal(fake.sync.polling, null);
+    assert.equal(fake.failures.length, 1);
+    assert.equal(fake.sent.length, 1);
   });
 });
 
@@ -326,7 +283,7 @@ describe("changes made elsewhere", () => {
 
     await fake.sync.noteChanged("a", 2);
 
-    assert.deepEqual(fake.last, { Content: "A edited", Processing: 0 });
+    assert.deepEqual(fake.last, { Content: "A edited" });
   });
 
   it("does not refetch a version the watch has", async () => {
@@ -362,43 +319,6 @@ describe("changes made elsewhere", () => {
     await fake.sync.resync();
 
     assert.equal(fake.shown, "C");
-  });
-
-  it("polls an action still running elsewhere", async () => {
-    await fake.sync.refresh();
-    fake.change("a", {
-      content: "A first",
-      version: 2,
-      actions: [action("a", ActionStatus.PENDING)],
-    });
-
-    await fake.sync.noteChanged("a", 2);
-
-    assert.equal(fake.sync.polling, "a");
-    fake.change("a", {
-      content: "A done",
-      version: 3,
-      actions: [action("a", ActionStatus.DONE)],
-    });
-    await fake.tick();
-    assert.deepEqual(fake.last, { Content: "A done", Vibe: 1, Processing: 0 });
-  });
-
-  it("wakes the poller instead of waiting for its interval", async () => {
-    fake.change("a", { actions: [action("a", ActionStatus.PENDING)] });
-    await fake.sync.refresh();
-    fake.change("a", {
-      content: "A done",
-      version: 2,
-      actions: [action("a", ActionStatus.DONE)],
-    });
-
-    // No tick: the poll interval never ends by itself here
-    await fake.sync.noteChanged("a", 2);
-    await flush();
-
-    assert.deepEqual(fake.last, { Content: "A done", Vibe: 1, Processing: 0 });
-    assert.equal(fake.sync.polling, null);
   });
 
   it("drops a load overtaken by a switch", async () => {

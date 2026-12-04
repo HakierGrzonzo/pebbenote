@@ -15,28 +15,23 @@ T = TypeVar("T", bound="ActionAcceptedModel")
 
 @_attrs_define
 class ActionAcceptedModel:
-    """The action is still being applied, poll the note for the result
+    """The action is queued, the note changes once it is applied
 
     Attributes:
         action (ActionModel):
-        note_last_modified (str):
     """
 
     action: ActionModel
-    note_last_modified: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         action = self.action.to_dict()
-
-        note_last_modified = self.note_last_modified
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
                 "action": action,
-                "note_last_modified": note_last_modified,
             }
         )
 
@@ -49,11 +44,8 @@ class ActionAcceptedModel:
         d = dict(src_dict)
         action = ActionModel.from_dict(d.pop("action"))
 
-        note_last_modified = d.pop("note_last_modified")
-
         action_accepted_model = cls(
             action=action,
-            note_last_modified=note_last_modified,
         )
 
         action_accepted_model.additional_properties = d

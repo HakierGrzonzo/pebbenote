@@ -31,10 +31,6 @@ class NoteView:
             last_modified=last_modified(self.updated_at(note, actions)),
         )
 
-    async def get_updated_at(self, note_id: NoteId) -> datetime:
-        view = await self.get_note_by_id(note_id)
-        return self.updated_at(view, view.actions)
-
     @staticmethod
     def updated_at(note: NoteModel, actions: list[ActionModel]) -> datetime:
         """When anything shown in the note view last changed"""

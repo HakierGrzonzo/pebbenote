@@ -4,9 +4,8 @@
 /* eslint-disable */
 import type { ActionModel } from "./ActionModel";
 /**
- * The action is still being applied, poll the note for the result
+ * The action is queued, the note changes once it is applied
  */
 export type ActionAcceptedModel = {
   action: ActionModel;
-  note_last_modified: string;
 };

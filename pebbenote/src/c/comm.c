@@ -8,6 +8,32 @@
 static DictationSession *s_dictation_session;
 static bool s_sign_in_required;
 
+// How long "Sent" shows before the note comes back
+#define SENT_CONFIRM_MS 1500
+
+static AppTimer *s_sent_timer;
+
+// Shows the note we already have, e.g. after a status message
+static void show_cached_note(void) {
+  if (numberOfMessages == 0) {
+    display_text("Note is empty");
+  } else {
+    display_notes();
+  }
+}
+
+static void sent_confirmation_done(void *context) {
+  s_sent_timer = NULL;
+  show_cached_note();
+}
+
+static void cancel_sent_confirmation(void) {
+  if (s_sent_timer != NULL) {
+    app_timer_cancel(s_sent_timer);
+    s_sent_timer = NULL;
+  }
+}
+
 // Largest expected inbox and outbox message sizes
 static const uint32_t inbox_size = 2048;
 static const uint32_t outbox_size = 512;
@@ -29,7 +55,7 @@ static void send_dictation(char *transcription) {
     return;
   }
   APP_LOG(APP_LOG_LEVEL_INFO, "Message sent");
-  display_text("Sending to Ollama...");
+  display_text("Sending...");
 }
 
 // Deletes are batched and sent once the user stops deleting for this long
@@ -124,6 +150,7 @@ void comm_switch_note(int8_t step) {
   if (s_sign_in_required || s_exit_requested) {
     return;
   }
+  cancel_sent_confirmation();
   // Coming from below starts at the top of the next note, coming from above
   // at the bottom of the previous one. The new note clamps the selection.
   selectedNote = step > 0 ? 0 : MAX_MESSAGES - 1;
@@ -154,6 +181,7 @@ void comm_flush_and_exit(void) {
   }
 
   s_exit_requested = true;
+  cancel_sent_confirmation();
   display_text("Saving...");
   s_exit_timer = app_timer_register(EXIT_TIMEOUT_MS, exit_timeout, NULL);
   if (s_delete_timer != NULL) {
@@ -173,28 +201,20 @@ void queue_delete_line(uint8_t index) {
 
 bool comm_sign_in_required(void) { return s_sign_in_required; }
 
-// Shows the note we already have, e.g. after a status message
-static void show_cached_note(void) {
-  if (numberOfMessages == 0) {
-    display_text("Note is empty");
-  } else {
-    display_notes();
-  }
-}
-
 static void handle_inbox(DictionaryIterator *iter) {
   Tuple *number_on_lines = dict_find(iter, MESSAGE_KEY_NumberOfLines);
 
+  // Whatever came after the confirmation shows instead of the note
+  cancel_sent_confirmation();
+
   s_sign_in_required = dict_find(iter, MESSAGE_KEY_SignInRequired) != NULL;
   if (s_sign_in_required) {
-    ui_set_processing(false);
     display_sign_in();
     return;
   }
 
   // Select still works, dictating again is a way to retry
   if (dict_find(iter, MESSAGE_KEY_PermissionRequired) != NULL) {
-    ui_set_processing(false);
     display_permission_required();
     return;
   }
@@ -205,18 +225,13 @@ static void handle_inbox(DictionaryIterator *iter) {
     return;
   }
 
-  // Dictated actions are applied in the background, the note stays usable meanwhile
-  Tuple *processing_tuple = dict_find(iter, MESSAGE_KEY_Processing);
-  bool processing = processing_tuple && processing_tuple->value->int32 != 0;
-
   if (!number_on_lines) {
-    if (processing) {
-      // The action was accepted: back from "Sending..." to the note we have
-      show_cached_note();
-      ui_set_processing(true);
+    // The action was queued, the note changes once it is applied
+    if (dict_find(iter, MESSAGE_KEY_Sent) != NULL) {
+      display_text("Sent");
+      s_sent_timer = app_timer_register(SENT_CONFIRM_MS, sent_confirmation_done, NULL);
       return;
     }
-    ui_set_processing(false);
     Tuple *status_tuple = dict_find(iter, MESSAGE_KEY_Status);
     if (status_tuple && status_tuple->type == TUPLE_CSTRING) {
       display_text(status_tuple->value->cstring);
@@ -283,14 +298,6 @@ static void handle_inbox(DictionaryIterator *iter) {
     display_notes();
   }
   s_switching = false;
-  if (processing_tuple) {
-    ui_set_processing(processing);
-  }
-
-  Tuple *vibe_tuple = dict_find(iter, MESSAGE_KEY_Vibe);
-  if (vibe_tuple) {
-    vibes_short_pulse();
-  }
 }
 
 static void inbox_received_handler(DictionaryIterator *iter, void *context) {
@@ -344,6 +351,7 @@ static void dictation_session_callback(DictationSession *session, DictationSessi
 }
 
 void start_dictation(void) {
+  cancel_sent_confirmation();
   // NULL when the watch has no microphone or dictation isn't supported
   if (s_dictation_session == NULL) {
     display_text("Dictation unavailable");
