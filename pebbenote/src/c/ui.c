@@ -119,6 +119,16 @@ void scroll_to_selected_note(void) {
   scroll_layer_set_content_offset(s_scroll_layer, offset, true);
 }
 
+// The middle of the clock digits in the status bar, measured on screenshots:
+// round watches draw them lower than the middle of the bar
+#if defined(PBL_PLATFORM_CHALK)
+#define CLOCK_MIDDLE_Y 15
+#elif defined(PBL_PLATFORM_GABBRO)
+#define CLOCK_MIDDLE_Y 10
+#else
+#define CLOCK_MIDDLE_Y (STATUS_BAR_LAYER_HEIGHT / 2)
+#endif
+
 static GBitmap *s_cloud_online;
 static GBitmap *s_cloud_offline;
 
@@ -163,9 +173,10 @@ static void window_load(Window *window) {
   GSize cloud = gbitmap_get_bounds(s_cloud_online).size;
   // At the right edge, on round screens right of the centered clock
   int16_t cloud_x =
-      PBL_IF_ROUND_ELSE(window_bounds.size.w / 2 + 26, window_bounds.size.w - cloud.w - 4);
-  s_connection_layer = bitmap_layer_create(
-      GRect(cloud_x, (STATUS_BAR_LAYER_HEIGHT - cloud.h) / 2, cloud.w, cloud.h));
+      PBL_IF_ROUND_ELSE(window_bounds.size.w / 2 + 20, window_bounds.size.w - cloud.w - 4);
+  // The last row of the PNGs is blank
+  int16_t cloud_y = CLOCK_MIDDLE_Y - (cloud.h - 1) / 2;
+  s_connection_layer = bitmap_layer_create(GRect(cloud_x, cloud_y, cloud.w, cloud.h));
   // Draws only the black pixels of the transparent PNGs
   bitmap_layer_set_compositing_mode(s_connection_layer, GCompOpSet);
   show_connection();
