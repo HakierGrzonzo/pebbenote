@@ -92,7 +92,8 @@ export class NoteSync {
       this.deps.onFailure(e, false);
       return;
     }
-    if (note !== null) this.sendNote(note);
+    // A newer version of the note the watch shows makes it vibrate
+    if (note !== null) this.sendNote(note, false, true);
   }
 
   // The default note, or null when a later load started meanwhile: a switch
@@ -171,9 +172,11 @@ export class NoteSync {
   }
 
   // Sends the note unless the watch already has this version or a newer one.
-  // With force the same version is sent again.
-  private sendNote(note: NoteModel, force = false) {
-    if (note.note_id === this.shown.noteId) {
+  // With force the same version is sent again. With changed the watch
+  // vibrates when the note it shows got a new version, changed elsewhere.
+  private sendNote(note: NoteModel, force = false, changed = false) {
+    const same = note.note_id === this.shown.noteId;
+    if (same) {
       if (note.version < this.shown.version) return;
       if (note.version === this.shown.version && !force) return;
     }
@@ -182,7 +185,9 @@ export class NoteSync {
       version: note.version,
       content: note.content,
     };
-    this.deps.send(this.deps.encode(note.content));
+    const message = this.deps.encode(note.content);
+    if (changed && same) message.Changed = 1;
+    this.deps.send(message);
   }
 
   // Like sendNote, but drops a note the watch switched away from meanwhile

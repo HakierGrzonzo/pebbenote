@@ -328,6 +328,11 @@ static void handle_inbox(DictionaryIterator *iter) {
   } else {
     display_notes();
   }
+  // The shown note was changed elsewhere, like by an action. Double, the
+  // short pulse is the feedback for deleting a line.
+  if (!s_switching && dict_find(iter, MESSAGE_KEY_Changed) != NULL) {
+    vibes_double_pulse();
+  }
   s_switching = false;
 }
 
