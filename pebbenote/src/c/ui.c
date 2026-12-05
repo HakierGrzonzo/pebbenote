@@ -9,6 +9,10 @@ static Window *s_main_window;
 static TextLayer *s_output_layer;
 static ScrollLayer *s_scroll_layer;
 static StatusBarLayer *s_status_bar;
+// The cloud in the status bar, crossed out while offline
+static Layer *s_connection_layer;
+// Offline until the phone says it's connected
+static bool s_online;
 static char s_last_text[512];
 static GRect s_bounds;
 
@@ -109,6 +113,38 @@ void scroll_to_selected_note(void) {
   scroll_layer_set_content_offset(s_scroll_layer, offset, true);
 }
 
+#define CLOUD_W 15
+#define CLOUD_H 10
+
+// Two puffs on a flat base, shrunk by inset on each side
+static void fill_cloud(GContext *ctx, GColor color, int16_t inset) {
+  graphics_context_set_fill_color(ctx, color);
+  graphics_fill_circle(ctx, GPoint(4, 6), 3 - inset);
+  graphics_fill_circle(ctx, GPoint(9, 4), 4 - inset);
+  graphics_fill_rect(ctx, GRect(1 + inset, 6, 13 - 2 * inset, 4 - inset), 0, GCornerNone);
+}
+
+// A cloud, filled when online, outlined and crossed out when offline
+static void draw_connection(Layer *layer, GContext *ctx) {
+  fill_cloud(ctx, GColorBlack, 0);
+  if (s_online) {
+    return;
+  }
+  fill_cloud(ctx, GColorWhite, 1);
+  graphics_context_set_stroke_color(ctx, GColorBlack);
+  graphics_draw_line(ctx, GPoint(0, 0), GPoint(CLOUD_W - 1, CLOUD_H - 1));
+}
+
+void ui_set_online(bool online) {
+  if (online == s_online) {
+    return;
+  }
+  s_online = online;
+  if (s_connection_layer != NULL) {
+    layer_mark_dirty(s_connection_layer);
+  }
+}
+
 static void window_load(Window *window) {
   Layer *window_layer = window_get_root_layer(window);
   GRect window_bounds = layer_get_bounds(window_layer);
@@ -129,6 +165,14 @@ static void window_load(Window *window) {
   s_status_bar = status_bar_layer_create();
   status_bar_layer_set_colors(s_status_bar, GColorWhite, GColorBlack);
   layer_add_child(window_layer, status_bar_layer_get_layer(s_status_bar));
+
+  // At the right edge, on round screens right of the centered clock
+  int16_t cloud_x =
+      PBL_IF_ROUND_ELSE(window_bounds.size.w / 2 + 26, window_bounds.size.w - CLOUD_W - 4);
+  s_connection_layer =
+      layer_create(GRect(cloud_x, (STATUS_BAR_LAYER_HEIGHT - CLOUD_H) / 2, CLOUD_W, CLOUD_H));
+  layer_set_update_proc(s_connection_layer, draw_connection);
+  layer_add_child(window_layer, s_connection_layer);
 
   scroll_layer_set_shadow_hidden(s_scroll_layer, true);
 
@@ -163,6 +207,8 @@ static void window_unload(Window *window) {
   text_layer_destroy(s_output_layer);
   scroll_layer_destroy(s_scroll_layer);
   status_bar_layer_destroy(s_status_bar);
+  layer_destroy(s_connection_layer);
+  s_connection_layer = NULL;
 }
 
 void ui_init(ClickConfigProvider click_config) {

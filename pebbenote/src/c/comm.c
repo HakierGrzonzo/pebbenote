@@ -8,10 +8,11 @@
 static DictationSession *s_dictation_session;
 static bool s_sign_in_required;
 
-// How long "Sent" shows before the note comes back
+// How long "Sent" and errors from the phone show before the note comes back
 #define SENT_CONFIRM_MS 1500
+#define ERROR_SHOW_MS 5000
 
-static AppTimer *s_sent_timer;
+static AppTimer *s_status_timer;
 
 // Shows the note we already have, e.g. after a status message
 static void show_cached_note(void) {
@@ -22,16 +23,23 @@ static void show_cached_note(void) {
   }
 }
 
-static void sent_confirmation_done(void *context) {
-  s_sent_timer = NULL;
+static void status_done(void *context) {
+  s_status_timer = NULL;
   show_cached_note();
 }
 
-static void cancel_sent_confirmation(void) {
-  if (s_sent_timer != NULL) {
-    app_timer_cancel(s_sent_timer);
-    s_sent_timer = NULL;
+static void cancel_status(void) {
+  if (s_status_timer != NULL) {
+    app_timer_cancel(s_status_timer);
+    s_status_timer = NULL;
   }
+}
+
+// Shows text in place of the note for ms
+static void show_status_for(char *text, uint32_t ms) {
+  cancel_status();
+  display_text(text);
+  s_status_timer = app_timer_register(ms, status_done, NULL);
 }
 
 // Largest expected inbox and outbox message sizes
@@ -129,6 +137,8 @@ bool comm_is_exiting(void) { return s_exit_requested; }
 static int8_t s_pending_switch;
 // A switch was asked for and its note hasn't arrived yet
 static bool s_switching;
+// The selected line before the switch, back to it when the switch fails
+static uint8_t s_selected_before_switch;
 
 static void send_switch_note(int8_t step) {
   DictionaryIterator *out_iter;
@@ -150,7 +160,8 @@ void comm_switch_note(int8_t step) {
   if (s_sign_in_required || s_exit_requested) {
     return;
   }
-  cancel_sent_confirmation();
+  cancel_status();
+  s_selected_before_switch = selectedNote;
   // Coming from below starts at the top of the next note, coming from above
   // at the bottom of the previous one. The new note clamps the selection.
   selectedNote = step > 0 ? 0 : MAX_MESSAGES - 1;
@@ -181,7 +192,7 @@ void comm_flush_and_exit(void) {
   }
 
   s_exit_requested = true;
-  cancel_sent_confirmation();
+  cancel_status();
   display_text("Saving...");
   s_exit_timer = app_timer_register(EXIT_TIMEOUT_MS, exit_timeout, NULL);
   if (s_delete_timer != NULL) {
@@ -205,7 +216,7 @@ static void handle_inbox(DictionaryIterator *iter) {
   Tuple *number_on_lines = dict_find(iter, MESSAGE_KEY_NumberOfLines);
 
   // Whatever came after the confirmation shows instead of the note
-  cancel_sent_confirmation();
+  cancel_status();
 
   s_sign_in_required = dict_find(iter, MESSAGE_KEY_SignInRequired) != NULL;
   if (s_sign_in_required) {
@@ -228,13 +239,18 @@ static void handle_inbox(DictionaryIterator *iter) {
   if (!number_on_lines) {
     // The action was queued, the note changes once it is applied
     if (dict_find(iter, MESSAGE_KEY_Sent) != NULL) {
-      display_text("Sent");
-      s_sent_timer = app_timer_register(SENT_CONFIRM_MS, sent_confirmation_done, NULL);
+      show_status_for("Sent", SENT_CONFIRM_MS);
       return;
     }
     Tuple *status_tuple = dict_find(iter, MESSAGE_KEY_Status);
+    if (s_switching) {
+      // The switch failed, the note stays
+      s_switching = false;
+      selectedNote = s_selected_before_switch;
+      save_selected_note();
+    }
     if (status_tuple && status_tuple->type == TUPLE_CSTRING) {
-      display_text(status_tuple->value->cstring);
+      show_status_for(status_tuple->value->cstring, ERROR_SHOW_MS);
     } else {
       display_text("Failed to load notes?");
     }
@@ -301,6 +317,14 @@ static void handle_inbox(DictionaryIterator *iter) {
 }
 
 static void inbox_received_handler(DictionaryIterator *iter, void *context) {
+  // The state of the phone's connection to the backend comes on its own and
+  // answers nothing the watch asked for
+  Tuple *online = dict_find(iter, MESSAGE_KEY_Online);
+  if (online != NULL) {
+    ui_set_online(online->value->int32 != 0);
+    return;
+  }
+
   handle_inbox(iter);
   // With no batch queued, any reply (fresh note, status or sign in) answers the sent batch
   if (s_pending_count == 0) {
@@ -351,7 +375,7 @@ static void dictation_session_callback(DictationSession *session, DictationSessi
 }
 
 void start_dictation(void) {
-  cancel_sent_confirmation();
+  cancel_status();
   // NULL when the watch has no microphone or dictation isn't supported
   if (s_dictation_session == NULL) {
     display_text("Dictation unavailable");

@@ -16,3 +16,5 @@ void display_permission_required(void);
 void display_notes(void);
 // Redraws the note and scrolls so the selected line is in view
 void scroll_to_selected_note(void);
+// Shows in the status bar whether the phone is connected to the backend
+void ui_set_online(bool online);

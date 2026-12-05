@@ -1,7 +1,7 @@
 {
   "name": "pebbenote",
   "author": "HakierGrzonzo",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "keywords": [
     "Dictation",
     "Note Taking",
@@ -33,7 +33,8 @@
       "Status",
       "Sent",
       "SwitchNote",
-      "PermissionRequired"
+      "PermissionRequired",
+      "Online"
     ],
     "resources": {
       "media": [

@@ -33,6 +33,7 @@ class FakeSocket implements EventSocket {
 let sockets: FakeSocket[];
 let events: NoteEvent[];
 let linkInvalid: number;
+let connection: boolean[];
 let auth: () => Promise<AuthMessage | null>;
 
 function start() {
@@ -41,6 +42,7 @@ function start() {
     auth: () => auth(),
     onEvent: (event) => events.push(event),
     onLinkInvalid: () => linkInvalid++,
+    onConnection: (online) => connection.push(online),
     connect: (url) => {
       const socket = new FakeSocket(url);
       sockets.push(socket);
@@ -70,6 +72,7 @@ beforeEach(() => {
   sockets = [];
   events = [];
   linkInvalid = 0;
+  connection = [];
   let tokens = 0;
   auth = async () => ({ type: "auth", token: `t${++tokens}` });
 });
@@ -217,5 +220,61 @@ describe("NoteEvents", () => {
     noteEvents.stop();
     await tick(60_000);
     assert.equal(sockets.length, 1);
+  });
+});
+
+describe("NoteEvents connection", () => {
+  it("is online once the token is taken", async () => {
+    start();
+    await flush();
+    sockets[0].onopen?.();
+    assert.deepEqual(connection, []);
+    sockets[0].receive({ type: "ready" });
+    assert.deepEqual(connection, [true]);
+  });
+
+  it("is offline when the socket closes, online again after", async () => {
+    start();
+    const socket = await signedIn();
+    socket.onclose?.({ code: 1006 });
+    assert.deepEqual(connection, [true, false]);
+    await tick(1000);
+    await signedIn();
+    assert.deepEqual(connection, [true, false, true]);
+  });
+
+  it("stays online through a token refresh", async () => {
+    start();
+    const socket = await signedIn();
+    socket.onclose?.({ code: 4401 });
+    await signedIn();
+    assert.deepEqual(connection, [true]);
+  });
+
+  it("is offline when signed out during a token refresh", async () => {
+    start();
+    const socket = await signedIn();
+    auth = async () => null;
+    socket.onclose?.({ code: 4401 });
+    await flush();
+    assert.deepEqual(connection, [true, false]);
+  });
+
+  it("reports nothing while it never got online", async (t) => {
+    t.mock.method(console, "error", () => {});
+    auth = async () => {
+      throw new Error("down");
+    };
+    start();
+    await tick(1000);
+    await tick(2000);
+    assert.deepEqual(connection, []);
+  });
+
+  it("is offline on stop", async () => {
+    const noteEvents = start();
+    await signedIn();
+    noteEvents.stop();
+    assert.deepEqual(connection, [true, false]);
   });
 });

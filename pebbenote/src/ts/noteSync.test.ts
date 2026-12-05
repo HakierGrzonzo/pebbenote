@@ -39,7 +39,8 @@ function toModel(note: NoteViewModel): NoteModel {
 class Fake {
   notes: NoteViewModel[] = [];
   sent: WatchMessage[] = [];
-  failures: unknown[] = [];
+  // Whether each failure was reported to the user
+  failures: boolean[] = [];
   edits: string[] = [];
   appliedTo: string[] = [];
 
@@ -121,7 +122,7 @@ class Fake {
     api: () => ({ notes: this.notesApi, actions: this.actionsApi }),
     send: (message) => this.sent.push(message),
     encode: (content) => ({ Content: content }),
-    onFailure: (e) => this.failures.push(e),
+    onFailure: (_e, report) => this.failures.push(report),
   });
 
   // What the watch shows: the last note sent
@@ -176,8 +177,40 @@ describe("switchNote", () => {
 
     await fake.sync.switchNote(1);
 
-    assert.equal(fake.failures.length, 1);
+    assert.deepEqual(fake.failures, [true]);
     assert.equal(fake.sent.length, 1);
+  });
+
+  it("reports a failed load of the new note", async () => {
+    await fake.sync.refresh();
+    fake.notesApi.getNoteById = async () => {
+      throw apiError(500);
+    };
+
+    await fake.sync.switchNote(1);
+
+    assert.deepEqual(fake.failures, [true]);
+  });
+});
+
+describe("loads in the background", () => {
+  beforeEach(() => {
+    fake.notesApi.getNoteById = async () => {
+      throw apiError(500);
+    };
+  });
+
+  it("fail quietly on refresh", async () => {
+    await fake.sync.refresh();
+
+    assert.deepEqual(fake.failures, [false]);
+    assert.equal(fake.sent.length, 0);
+  });
+
+  it("fail quietly on resync", async () => {
+    await fake.sync.resync();
+
+    assert.deepEqual(fake.failures, [false]);
   });
 });
 
@@ -244,7 +277,7 @@ describe("queueDictation", () => {
 
     await fake.sync.queueDictation("add milk");
 
-    assert.equal(fake.failures.length, 1);
+    assert.deepEqual(fake.failures, [true]);
     assert.equal(fake.sent.length, 1);
   });
 });
@@ -272,7 +305,7 @@ describe("deleteLines", () => {
     await fake.sync.deleteLines([0]);
 
     assert.equal(fake.edits.length, 3);
-    assert.equal(fake.failures.length, 1);
+    assert.deepEqual(fake.failures, [true]);
   });
 });
 

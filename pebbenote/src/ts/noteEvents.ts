@@ -28,6 +28,8 @@ export interface NoteEventsOptions {
   /** The first message, with a fresh token. Null when not signed in. */
   auth(): Promise<AuthMessage | null>;
   onEvent(event: NoteEvent): void;
+  /** The socket connected (the server took the token) or lost it */
+  onConnection?(online: boolean): void;
   /** The share link doesn't work (anymore) */
   onLinkInvalid?(): void;
   connect?(url: string): EventSocket;
@@ -64,6 +66,7 @@ type State =
 export class NoteEvents {
   private current: State = { state: "stopped" };
   private retryMs = RETRY_MIN_MS;
+  private online = false;
 
   constructor(private readonly options: NoteEventsOptions) {}
 
@@ -76,6 +79,13 @@ export class NoteEvents {
     this.current = { state: "stopped" };
     if (current.state === "open") current.socket.close(1000);
     if (current.state === "waiting") clearTimeout(current.timer);
+    this.setOnline(false);
+  }
+
+  private setOnline(online: boolean): void {
+    if (online === this.online) return;
+    this.online = online;
+    this.options.onConnection?.(online);
   }
 
   private async connect(): Promise<void> {
@@ -93,6 +103,7 @@ export class NoteEvents {
     if (this.current !== signingIn) return;
     if (message === null) {
       this.current = { state: "stopped" };
+      this.setOnline(false);
       return;
     }
     const connect = this.options.connect ?? phoneSocket;
@@ -124,6 +135,7 @@ export class NoteEvents {
     if (event.type === "ready") {
       open.ready = true;
       this.retryMs = RETRY_MIN_MS;
+      this.setOnline(true);
       this.options.onEvent({ type: "all" });
     } else if (event.type === "resync") {
       this.options.onEvent({ type: "all" });
@@ -143,18 +155,22 @@ export class NoteEvents {
   }
 
   private closed(code: number, wasReady: boolean): void {
+    if (code === CLOSE_UNAUTHORIZED && wasReady) {
+      // The token expired, a fresh one gets in at once: still online
+      this.connect();
+      return;
+    }
+    this.setOnline(false);
     if (code === CLOSE_INVALID_LINK) {
       this.current = { state: "stopped" };
       this.options.onLinkInvalid?.();
-    } else if (code === CLOSE_UNAUTHORIZED && wasReady) {
-      // The token expired, a fresh one gets in at once
-      this.connect();
     } else {
       this.retry();
     }
   }
 
   private retry(): void {
+    this.setOnline(false);
     const timer = setTimeout(() => this.connect(), this.retryMs);
     this.current = { state: "waiting", timer };
     this.retryMs = Math.min(this.retryMs * 2, RETRY_MAX_MS);
