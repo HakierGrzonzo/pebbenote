@@ -13,8 +13,6 @@ static bool s_sign_in_required;
 #define ERROR_SHOW_MS 5000
 
 static AppTimer *s_status_timer;
-// A switch was asked for and its note hasn't arrived yet
-static bool s_switching;
 
 // Shows the note we already have, e.g. after a status message
 static void show_cached_note(void) {
@@ -27,11 +25,6 @@ static void show_cached_note(void) {
 
 static void status_done(void *context) {
   s_status_timer = NULL;
-  // An error came in while waiting for the switched note, it still comes
-  if (s_switching) {
-    display_text("Switching...");
-    return;
-  }
   show_cached_note();
 }
 
@@ -144,6 +137,8 @@ bool comm_is_exiting(void) { return s_exit_requested; }
 
 // A switch waiting for the delete batch to leave the outbox, 0 when none is
 static int8_t s_pending_switch;
+// A switch was asked for and its note hasn't arrived yet
+static bool s_switching;
 // The selected line before the switch, back to it when the switch fails
 static uint8_t s_selected_before_switch;
 
