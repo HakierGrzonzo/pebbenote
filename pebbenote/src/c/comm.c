@@ -368,8 +368,12 @@ static void outbox_sent_handler(DictionaryIterator *iter, void *context) {
 static void outbox_failed_handler(DictionaryIterator *iter, AppMessageResult reason,
                                   void *context) {
   APP_LOG(APP_LOG_LEVEL_ERROR, "Outbox message failed: %d", (int)reason);
+  // Only the switch, or the delete batch it waits behind: other messages
+  // failing meanwhile don't stop the switch
+  if (s_pending_switch != 0 || dict_find(iter, MESSAGE_KEY_SwitchNote) != NULL) {
+    switch_failed();
+  }
   s_pending_switch = 0;
-  switch_failed();
   show_error("Failed to reach phone");
   s_delete_in_flight = false;
   finish_exit_if_requested();

@@ -271,6 +271,12 @@ describe("NoteEvents connection", () => {
     assert.deepEqual(connection, [false]);
   });
 
+  it("reports nothing on a stop before connecting", async () => {
+    start().stop();
+    await flush();
+    assert.deepEqual(connection, []);
+  });
+
   it("is offline on stop", async () => {
     const noteEvents = start();
     await signedIn();

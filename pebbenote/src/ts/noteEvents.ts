@@ -80,7 +80,8 @@ export class NoteEvents {
     this.current = { state: "stopped" };
     if (current.state === "open") current.socket.close(1000);
     if (current.state === "waiting") clearTimeout(current.timer);
-    this.setOnline(false);
+    // Nothing to tell when it never got online
+    if (this.online) this.setOnline(false);
   }
 
   private setOnline(online: boolean): void {
