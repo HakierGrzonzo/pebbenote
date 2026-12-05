@@ -8,6 +8,7 @@ from typing import Annotated
 import jwt
 from fastapi import Depends, WebSocket
 from jwt import PyJWKClient
+from opentelemetry import trace
 from pydantic import ValidationError
 
 from pebbenote.auth import get_jwk_client, verify_token
@@ -20,6 +21,8 @@ from .hub import EventHub, Subscriber
 from .schemas import AuthMessage, Event, ReadyEvent, ShareAuth, UserAuth
 
 logger = getLogger(__name__)
+
+tracer = trace.get_tracer(__name__)
 
 LinkCheck = Callable[[str], Awaitable[bool]]
 
@@ -64,6 +67,7 @@ class NoteEventService:
         self.jwk_client = jwk_client
         self.link_check = link_check
 
+    @tracer.start_as_current_span("NoteEventService.authenticate")
     async def authenticate(self, message: str) -> Identity:
         """
         Who the first message of a socket signs in as. Raises Unauthorized,
@@ -87,6 +91,7 @@ class NoteEventService:
                     raise InvalidShareLink
                 return Identity(share_token=token)
 
+    @tracer.start_as_current_span("NoteEventService.events")
     async def events(self, identity: Identity) -> AsyncIterator[Event]:
         """
         Ready, then a change of every note the identity may see, until the

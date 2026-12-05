@@ -5,11 +5,14 @@ from collections.abc import AsyncIterator
 from contextlib import suppress
 
 from fastapi import WebSocket, WebSocketDisconnect
+from opentelemetry import trace
 from pydantic import BaseModel
 
 from .exceptions import Unauthorized
 
 AUTH_TIMEOUT_SECONDS = 10
+
+tracer = trace.get_tracer(__name__)
 
 
 async def receive_first(websocket: WebSocket) -> str:
@@ -23,7 +26,11 @@ async def receive_first(websocket: WebSocket) -> str:
 
 async def _send_all(websocket: WebSocket, messages: AsyncIterator[BaseModel]) -> None:
     async for message in messages:
-        await websocket.send_text(message.model_dump_json())
+        with tracer.start_as_current_span(
+            "WebSocket.send_text",
+            attributes={"Message Class": message.__class__.__name__},
+        ):
+            await websocket.send_text(message.model_dump_json())
 
 
 async def _until_closed(websocket: WebSocket) -> None:
