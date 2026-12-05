@@ -56,6 +56,9 @@ export class NoteSync {
   private dictations: Promise<void> = Promise.resolve();
   // Counts the loads of the default note, only the latest one is shown
   private loads = 0;
+  // Notes the watch's own deletes are being saved to. Their event can come
+  // before the answer, that change must not vibrate.
+  private editing = new Set<string>();
 
   constructor(private readonly deps: NoteSyncDeps) {}
 
@@ -93,7 +96,9 @@ export class NoteSync {
       return;
     }
     // A newer version of the note the watch shows makes it vibrate
-    if (note !== null) this.sendNote(note, false, true);
+    if (note !== null) {
+      this.sendNote(note, false, !this.editing.has(note.note_id));
+    }
   }
 
   // The default note, or null when a later load started meanwhile: a switch
@@ -145,6 +150,7 @@ export class NoteSync {
     const notes = this.deps.api().notes;
     const { content, deleted } = deleteLines(base.content, indexes);
     let edit = { content, base_version: base.version };
+    this.editing.add(noteId);
     try {
       for (let attempt = 1; ; attempt++) {
         try {
@@ -168,6 +174,8 @@ export class NoteSync {
     } catch (e) {
       console.error("Failed to delete line", String(e));
       this.deps.onFailure(e, true);
+    } finally {
+      this.editing.delete(noteId);
     }
   }
 

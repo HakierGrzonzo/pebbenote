@@ -348,6 +348,22 @@ describe("changes made elsewhere", () => {
     assert.deepEqual(fake.last, { Content: "C" });
   });
 
+  it("does not vibrate for its own delete announced before the answer", async () => {
+    await fake.sync.refresh();
+    const editNote = fake.notesApi.editNoteById;
+    fake.notesApi.editNoteById = async (id, body) => {
+      const updated = await editNote(id, body);
+      // The event of the edit arrives and is loaded first
+      await fake.sync.noteChanged(id, updated.version);
+      return updated;
+    };
+
+    await fake.sync.deleteLines([0]);
+
+    assert.equal(fake.sent.length, 3);
+    assert.ok(fake.sent.every((m) => !("Changed" in m)));
+  });
+
   it("does not vibrate for the watch's own loads, switches and deletes", async () => {
     await fake.sync.refresh();
     await fake.sync.deleteLines([0]);
