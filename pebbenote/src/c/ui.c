@@ -11,8 +11,10 @@ static ScrollLayer *s_scroll_layer;
 static StatusBarLayer *s_status_bar;
 // The cloud in the status bar, crossed out while offline
 static BitmapLayer *s_connection_layer;
-// Offline until the phone says it's connected
+// Offline until the phone says it's connected to the backend
 static bool s_online;
+// Whether the watch has a Bluetooth connection to the phone app
+static bool s_phone_connected;
 // Nothing cached, waiting for the first note
 static bool s_loading;
 
@@ -56,6 +58,11 @@ void display_sign_in(void) {
             "Open the Pebble app on your phone, open pebbenote settings and "
             "tap the sign in link",
             FONT_KEY_GOTHIC_18_BOLD);
+}
+
+void display_waiting(char *text) {
+  display_text(text);
+  s_loading = true;
 }
 
 void display_permission_required(void) {
@@ -132,9 +139,10 @@ void scroll_to_selected_note(void) {
 static GBitmap *s_cloud_online;
 static GBitmap *s_cloud_offline;
 
-// A cloud, crossed out when offline
+// A cloud, crossed out when the phone or its backend is out of reach
 static void show_connection(void) {
-  bitmap_layer_set_bitmap(s_connection_layer, s_online ? s_cloud_online : s_cloud_offline);
+  bool online = s_online && s_phone_connected;
+  bitmap_layer_set_bitmap(s_connection_layer, online ? s_cloud_online : s_cloud_offline);
 }
 
 void ui_set_online(bool online) {
@@ -142,6 +150,16 @@ void ui_set_online(bool online) {
     return;
   }
   s_online = online;
+  if (s_connection_layer != NULL) {
+    show_connection();
+  }
+}
+
+void ui_set_phone_connected(bool connected) {
+  if (connected == s_phone_connected) {
+    return;
+  }
+  s_phone_connected = connected;
   if (s_connection_layer != NULL) {
     show_connection();
   }
@@ -199,8 +217,8 @@ static void window_load(Window *window) {
   if (load_notes()) {
     display_notes();
   } else {
-    display_text("Loading...");
-    s_loading = true;
+    // Without the phone nothing will come
+    display_waiting(s_phone_connected ? "Loading..." : "Offline");
   }
 }
 
