@@ -35,7 +35,8 @@
       "SwitchNote",
       "PermissionRequired",
       "Online",
-      "SwitchFailed"
+      "SwitchFailed",
+      "Changed"
     ],
     "resources": {
       "media": [

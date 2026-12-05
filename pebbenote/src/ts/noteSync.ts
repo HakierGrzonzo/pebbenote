@@ -56,6 +56,9 @@ export class NoteSync {
   private dictations: Promise<void> = Promise.resolve();
   // Counts the loads of the default note, only the latest one is shown
   private loads = 0;
+  // Notes the watch's own deletes are being saved to. Their event can come
+  // before the answer, that change must not vibrate.
+  private editing = new Set<string>();
 
   constructor(private readonly deps: NoteSyncDeps) {}
 
@@ -92,7 +95,10 @@ export class NoteSync {
       this.deps.onFailure(e, false);
       return;
     }
-    if (note !== null) this.sendNote(note);
+    // A newer version of the note the watch shows makes it vibrate
+    if (note !== null) {
+      this.sendNote(note, false, !this.editing.has(note.note_id));
+    }
   }
 
   // The default note, or null when a later load started meanwhile: a switch
@@ -144,6 +150,7 @@ export class NoteSync {
     const notes = this.deps.api().notes;
     const { content, deleted } = deleteLines(base.content, indexes);
     let edit = { content, base_version: base.version };
+    this.editing.add(noteId);
     try {
       for (let attempt = 1; ; attempt++) {
         try {
@@ -167,13 +174,17 @@ export class NoteSync {
     } catch (e) {
       console.error("Failed to delete line", String(e));
       this.deps.onFailure(e, true);
+    } finally {
+      this.editing.delete(noteId);
     }
   }
 
   // Sends the note unless the watch already has this version or a newer one.
-  // With force the same version is sent again.
-  private sendNote(note: NoteModel, force = false) {
-    if (note.note_id === this.shown.noteId) {
+  // With force the same version is sent again. With changed the watch
+  // vibrates when the note it shows got a new version, changed elsewhere.
+  private sendNote(note: NoteModel, force = false, changed = false) {
+    const same = note.note_id === this.shown.noteId;
+    if (same) {
       if (note.version < this.shown.version) return;
       if (note.version === this.shown.version && !force) return;
     }
@@ -182,7 +193,9 @@ export class NoteSync {
       version: note.version,
       content: note.content,
     };
-    this.deps.send(this.deps.encode(note.content));
+    const message = this.deps.encode(note.content);
+    if (changed && same) message.Changed = 1;
+    this.deps.send(message);
   }
 
   // Like sendNote, but drops a note the watch switched away from meanwhile

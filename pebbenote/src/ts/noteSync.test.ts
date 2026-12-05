@@ -326,7 +326,52 @@ describe("changes made elsewhere", () => {
 
     await fake.sync.noteChanged("a", 2);
 
-    assert.deepEqual(fake.last, { Content: "A edited" });
+    // The watch vibrates
+    assert.deepEqual(fake.last, { Content: "A edited", Changed: 1 });
+  });
+
+  it("vibrates for a newer version a resync finds", async () => {
+    await fake.sync.refresh();
+    fake.change("a", { content: "A edited", version: 2 });
+
+    await fake.sync.resync();
+
+    assert.deepEqual(fake.last, { Content: "A edited", Changed: 1 });
+  });
+
+  it("does not vibrate for another note a resync finds", async () => {
+    await fake.sync.refresh();
+    await fake.notesApi.setDefaultNote("c");
+
+    await fake.sync.resync();
+
+    assert.deepEqual(fake.last, { Content: "C" });
+  });
+
+  it("does not vibrate for its own delete announced before the answer", async () => {
+    await fake.sync.refresh();
+    const editNote = fake.notesApi.editNoteById;
+    fake.notesApi.editNoteById = async (id, body) => {
+      const updated = await editNote(id, body);
+      // The event of the edit arrives and is loaded first
+      await fake.sync.noteChanged(id, updated.version);
+      return updated;
+    };
+
+    await fake.sync.deleteLines([0]);
+
+    assert.equal(fake.sent.length, 3);
+    assert.ok(fake.sent.every((m) => !("Changed" in m)));
+  });
+
+  it("does not vibrate for the watch's own loads, switches and deletes", async () => {
+    await fake.sync.refresh();
+    await fake.sync.deleteLines([0]);
+    await fake.sync.switchNote(1);
+    await fake.sync.refresh();
+
+    assert.equal(fake.sent.length, 4);
+    assert.ok(fake.sent.every((m) => !("Changed" in m)));
   });
 
   it("does not refetch a version the watch has", async () => {
