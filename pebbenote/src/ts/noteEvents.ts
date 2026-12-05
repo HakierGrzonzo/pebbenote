@@ -66,7 +66,8 @@ type State =
 export class NoteEvents {
   private current: State = { state: "stopped" };
   private retryMs = RETRY_MIN_MS;
-  private online = false;
+  // Null until the first connect succeeds or fails
+  private online: boolean | null = null;
 
   constructor(private readonly options: NoteEventsOptions) {}
 

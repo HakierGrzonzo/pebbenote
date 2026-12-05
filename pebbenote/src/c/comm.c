@@ -42,6 +42,8 @@ static void show_status_for(char *text, uint32_t ms) {
   s_status_timer = app_timer_register(ms, status_done, NULL);
 }
 
+static void show_error(char *text) { show_status_for(text, ERROR_SHOW_MS); }
+
 // Largest expected inbox and outbox message sizes
 static const uint32_t inbox_size = 2048;
 static const uint32_t outbox_size = 512;
@@ -114,7 +116,7 @@ static void send_pending_deletes(void *context) {
   AppMessageResult result = app_message_outbox_begin(&out_iter);
   if (result != APP_MSG_OK) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to app_message_outbox_begin");
-    display_text("Failed to reach phone");
+    show_error("Failed to reach phone");
     finish_exit_if_requested();
     return;
   }
@@ -124,7 +126,7 @@ static void send_pending_deletes(void *context) {
   result = app_message_outbox_send();
   if (result != APP_MSG_OK) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to send the delete message");
-    display_text("Failed to reach phone");
+    show_error("Failed to reach phone");
     finish_exit_if_requested();
     return;
   }
@@ -140,11 +142,22 @@ static bool s_switching;
 // The selected line before the switch, back to it when the switch fails
 static uint8_t s_selected_before_switch;
 
+// The note stays: back to the line selected on it
+static void switch_failed(void) {
+  if (!s_switching) {
+    return;
+  }
+  s_switching = false;
+  selectedNote = s_selected_before_switch;
+  save_selected_note();
+}
+
 static void send_switch_note(int8_t step) {
   DictionaryIterator *out_iter;
   if (app_message_outbox_begin(&out_iter) != APP_MSG_OK) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to app_message_outbox_begin");
-    display_text("Failed to reach phone");
+    show_error("Failed to reach phone");
+    switch_failed();
     return;
   }
   int32_t value = step;
@@ -152,7 +165,8 @@ static void send_switch_note(int8_t step) {
   dict_write_end(out_iter);
   if (app_message_outbox_send() != APP_MSG_OK) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to send the switch message");
-    display_text("Failed to reach phone");
+    show_error("Failed to reach phone");
+    switch_failed();
   }
 }
 
@@ -182,6 +196,7 @@ void comm_switch_note(int8_t step) {
   if (!s_delete_in_flight) {
     // The batch didn't go, so the switch won't either
     s_pending_switch = 0;
+    switch_failed();
   }
 }
 
@@ -230,6 +245,12 @@ static void handle_inbox(DictionaryIterator *iter) {
     return;
   }
 
+  // The phone sends the error after this
+  if (dict_find(iter, MESSAGE_KEY_SwitchFailed) != NULL) {
+    switch_failed();
+    return;
+  }
+
   // A note sent before the queued deletes would bring deleted lines back.
   // The phone sends a fresh note after it applies the batch.
   if (s_pending_count > 0) {
@@ -243,14 +264,8 @@ static void handle_inbox(DictionaryIterator *iter) {
       return;
     }
     Tuple *status_tuple = dict_find(iter, MESSAGE_KEY_Status);
-    if (s_switching) {
-      // The switch failed, the note stays
-      s_switching = false;
-      selectedNote = s_selected_before_switch;
-      save_selected_note();
-    }
     if (status_tuple && status_tuple->type == TUPLE_CSTRING) {
-      show_status_for(status_tuple->value->cstring, ERROR_SHOW_MS);
+      show_error(status_tuple->value->cstring);
     } else {
       display_text("Failed to load notes?");
     }
@@ -321,7 +336,12 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
   // answers nothing the watch asked for
   Tuple *online = dict_find(iter, MESSAGE_KEY_Online);
   if (online != NULL) {
-    ui_set_online(online->value->int32 != 0);
+    bool is_online = online->value->int32 != 0;
+    ui_set_online(is_online);
+    // Without a cached note there is nothing to show until it is back
+    if (!is_online && ui_is_loading()) {
+      display_text("Offline");
+    }
     return;
   }
 
@@ -349,7 +369,8 @@ static void outbox_failed_handler(DictionaryIterator *iter, AppMessageResult rea
                                   void *context) {
   APP_LOG(APP_LOG_LEVEL_ERROR, "Outbox message failed: %d", (int)reason);
   s_pending_switch = 0;
-  display_text("Failed to reach phone");
+  switch_failed();
+  show_error("Failed to reach phone");
   s_delete_in_flight = false;
   finish_exit_if_requested();
 }

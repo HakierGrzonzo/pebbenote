@@ -13,6 +13,10 @@ static StatusBarLayer *s_status_bar;
 static Layer *s_connection_layer;
 // Offline until the phone says it's connected
 static bool s_online;
+// Nothing cached, waiting for the first note
+static bool s_loading;
+
+bool ui_is_loading(void) { return s_loading; }
 static char s_last_text[512];
 static GRect s_bounds;
 
@@ -23,6 +27,7 @@ static void set_longer_text_hidden(bool hide) {
 }
 
 static void show_text(char *text, const char *font_key) {
+  s_loading = false;
   Layer *layer = text_layer_get_layer(s_output_layer);
   layer_set_hidden(layer, false);
   set_longer_text_hidden(true);
@@ -61,6 +66,7 @@ void display_permission_required(void) {
 }
 
 void display_notes(void) {
+  s_loading = false;
   layer_set_hidden(text_layer_get_layer(s_output_layer), true);
   set_longer_text_hidden(true);
 
@@ -192,6 +198,7 @@ static void window_load(Window *window) {
     display_notes();
   } else {
     display_text("Loading...");
+    s_loading = true;
   }
 }
 

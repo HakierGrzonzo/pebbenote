@@ -119,6 +119,8 @@ export class NoteSync {
       if (note !== null) this.sendNote(note, true);
     } catch (e) {
       console.error("Failed to switch notes", String(e));
+      // The watch goes back to the note it showed, then shows the error
+      this.deps.send({ SwitchFailed: 1 });
       this.deps.onFailure(e, true);
     }
   }

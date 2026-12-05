@@ -178,7 +178,8 @@ describe("switchNote", () => {
     await fake.sync.switchNote(1);
 
     assert.deepEqual(fake.failures, [true]);
-    assert.equal(fake.sent.length, 1);
+    assert.equal(fake.sent.length, 2);
+    assert.deepEqual(fake.last, { SwitchFailed: 1 });
   });
 
   it("reports a failed load of the new note", async () => {
@@ -190,6 +191,7 @@ describe("switchNote", () => {
     await fake.sync.switchNote(1);
 
     assert.deepEqual(fake.failures, [true]);
+    assert.deepEqual(fake.last, { SwitchFailed: 1 });
   });
 });
 
@@ -209,6 +211,14 @@ describe("loads in the background", () => {
 
   it("fail quietly on resync", async () => {
     await fake.sync.resync();
+
+    assert.deepEqual(fake.failures, [false]);
+  });
+
+  it("fail quietly on a change made elsewhere", async () => {
+    fake.sync.shown = { noteId: "a", version: 1, content: "A" };
+
+    await fake.sync.noteChanged("a", 2);
 
     assert.deepEqual(fake.failures, [false]);
   });

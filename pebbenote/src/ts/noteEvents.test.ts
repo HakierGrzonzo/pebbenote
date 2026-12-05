@@ -260,7 +260,7 @@ describe("NoteEvents connection", () => {
     assert.deepEqual(connection, [true, false]);
   });
 
-  it("reports nothing while it never got online", async (t) => {
+  it("is offline once when it can not get online", async (t) => {
     t.mock.method(console, "error", () => {});
     auth = async () => {
       throw new Error("down");
@@ -268,7 +268,7 @@ describe("NoteEvents connection", () => {
     start();
     await tick(1000);
     await tick(2000);
-    assert.deepEqual(connection, []);
+    assert.deepEqual(connection, [false]);
   });
 
   it("is offline on stop", async () => {

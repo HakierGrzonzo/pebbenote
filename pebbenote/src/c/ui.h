@@ -16,5 +16,7 @@ void display_permission_required(void);
 void display_notes(void);
 // Redraws the note and scrolls so the selected line is in view
 void scroll_to_selected_note(void);
+// True while "Loading..." shows: nothing cached and no note from the phone yet
+bool ui_is_loading(void);
 // Shows in the status bar whether the phone is connected to the backend
 void ui_set_online(bool online);
