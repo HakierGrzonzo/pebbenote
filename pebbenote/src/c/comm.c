@@ -340,7 +340,7 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
     ui_set_online(is_online);
     // Without a cached note there is nothing to show until it is back
     if (!is_online && ui_is_loading()) {
-      display_text("Offline");
+      display_waiting("Offline");
     }
     return;
   }
@@ -412,8 +412,9 @@ void start_dictation(void) {
 // Without the phone, its backend is out of reach too
 static void app_connection_handler(bool connected) {
   ui_set_phone_connected(connected);
-  if (!connected && ui_is_loading()) {
-    display_text("Offline");
+  // Nothing cached: say whether the first note can come
+  if (ui_is_loading()) {
+    display_waiting(connected ? "Loading..." : "Offline");
   }
 }
 

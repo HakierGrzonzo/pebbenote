@@ -60,6 +60,11 @@ void display_sign_in(void) {
             FONT_KEY_GOTHIC_18_BOLD);
 }
 
+void display_waiting(char *text) {
+  display_text(text);
+  s_loading = true;
+}
+
 void display_permission_required(void) {
   show_text("Permission needed\n"
             "Open the Pebble app on your phone and allow pebbenote's "
@@ -213,9 +218,7 @@ static void window_load(Window *window) {
     display_notes();
   } else {
     // Without the phone nothing will come
-    display_text(s_phone_connected ? "Loading..." : "Offline");
-    // Still waiting for the first note either way
-    s_loading = true;
+    display_waiting(s_phone_connected ? "Loading..." : "Offline");
   }
 }
 
