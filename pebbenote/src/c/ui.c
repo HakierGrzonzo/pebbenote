@@ -212,7 +212,9 @@ static void window_load(Window *window) {
   if (load_notes()) {
     display_notes();
   } else {
-    display_text("Loading...");
+    // Without the phone nothing will come
+    display_text(s_phone_connected ? "Loading..." : "Offline");
+    // Still waiting for the first note either way
     s_loading = true;
   }
 }
