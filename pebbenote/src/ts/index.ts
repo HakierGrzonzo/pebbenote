@@ -43,9 +43,10 @@ const permissionWatcher = new PermissionWatcher({
   },
 });
 
-// The watch shows directions for SignInRequired and PermissionRequired, text
-// otherwise
-async function sendFailure(e: unknown) {
+// The watch shows directions for SignInRequired and PermissionRequired. Other
+// errors show as text for a while when report, the status bar tells about
+// being offline otherwise.
+async function sendFailure(e: unknown, report: boolean) {
   if (e instanceof ApiError && e.status === 401) endSession();
   if (isAuthError(e)) {
     PebbleTS.sendAppMessage({ SignInRequired: 1 });
@@ -58,7 +59,7 @@ async function sendFailure(e: unknown) {
     permissionWatcher.watch();
     return;
   }
-  PebbleTS.sendAppMessage({ Status: "Backend unreachable" });
+  if (report) PebbleTS.sendAppMessage({ Status: "Backend unreachable" });
 }
 
 function encodeNote(note: string) {
@@ -103,6 +104,8 @@ function listen() {
       event.type === "all"
         ? sync.resync()
         : sync.noteChanged(event.noteId, event.version),
+    onConnection: (online) =>
+      PebbleTS.sendAppMessage({ Online: online ? 1 : 0 }),
   });
   events.start();
 }

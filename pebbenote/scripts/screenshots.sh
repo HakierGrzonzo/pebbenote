@@ -19,7 +19,7 @@ REPO=$(dirname "$APP_DIR")
 USERNAME="${SCREENSHOT_USER:-dev}"
 PASSWORD="${SCREENSHOT_PASSWORD:-devpassword}"
 WAIT="${SCREENSHOT_WAIT:-8}"
-API="http://localhost:8000"
+API="http://localhost:8000/api"
 ISSUER=$(jq -r .dev.issuer "$APP_DIR/environments.json")
 OUT="$APP_DIR/screenshots"
 

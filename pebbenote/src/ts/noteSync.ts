@@ -33,8 +33,10 @@ export interface NoteSyncDeps {
   send(message: WatchMessage): void;
   // The watch message keys for the lines of a note
   encode(content: string): WatchMessage;
-  // Tells the watch about a failed request, signing out on a 401
-  onFailure(e: unknown): void;
+  // Tells the watch about a failed request, signing out on a 401. report:
+  // the user asked for it (dictation, delete, switch), so the watch shows the
+  // error. Loads in the background fail quietly, the watch shows it is offline.
+  onFailure(e: unknown, report: boolean): void;
 }
 
 // How often a delete is redone on a note that was changed in the meantime
@@ -63,7 +65,7 @@ export class NoteSync {
       if (note !== null) this.sendNote(note, true);
     } catch (e) {
       console.error("Failed to fetch note", String(e));
-      this.deps.onFailure(e);
+      this.deps.onFailure(e, false);
     }
   }
 
@@ -87,7 +89,7 @@ export class NoteSync {
       note = await this.loadDefault();
     } catch (e) {
       console.error("Failed to fetch the changed note", String(e));
-      this.deps.onFailure(e);
+      this.deps.onFailure(e, false);
       return;
     }
     if (note !== null) this.sendNote(note);
@@ -112,13 +114,15 @@ export class NoteSync {
       const count = list.length;
       const target = list[(((index + step) % count) + count) % count];
       if (count > 1 && target) await notes.setDefaultNote(target.note_id);
+      // Also with a single note: the watch waits for one
+      const note = await this.loadDefault();
+      if (note !== null) this.sendNote(note, true);
     } catch (e) {
       console.error("Failed to switch notes", String(e));
-      this.deps.onFailure(e);
-      return;
+      // The watch goes back to the note it showed, then shows the error
+      this.deps.send({ SwitchFailed: 1 });
+      this.deps.onFailure(e, true);
     }
-    // Also with a single note: the watch waits for one
-    await this.refresh();
   }
 
   queueDictation(dictation: string) {
@@ -162,7 +166,7 @@ export class NoteSync {
       }
     } catch (e) {
       console.error("Failed to delete line", String(e));
-      this.deps.onFailure(e);
+      this.deps.onFailure(e, true);
     }
   }
 
@@ -198,7 +202,7 @@ export class NoteSync {
         .actions.applyAction({ note_id: noteId, action: dictation });
     } catch (err) {
       console.error("Failed to apply action", String(err));
-      this.deps.onFailure(err);
+      this.deps.onFailure(err, true);
       return;
     }
     // The watch confirms it and goes back to the note

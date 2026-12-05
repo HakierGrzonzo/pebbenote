@@ -8,10 +8,11 @@
 static DictationSession *s_dictation_session;
 static bool s_sign_in_required;
 
-// How long "Sent" shows before the note comes back
+// How long "Sent" and errors from the phone show before the note comes back
 #define SENT_CONFIRM_MS 1500
+#define ERROR_SHOW_MS 5000
 
-static AppTimer *s_sent_timer;
+static AppTimer *s_status_timer;
 
 // Shows the note we already have, e.g. after a status message
 static void show_cached_note(void) {
@@ -22,17 +23,26 @@ static void show_cached_note(void) {
   }
 }
 
-static void sent_confirmation_done(void *context) {
-  s_sent_timer = NULL;
+static void status_done(void *context) {
+  s_status_timer = NULL;
   show_cached_note();
 }
 
-static void cancel_sent_confirmation(void) {
-  if (s_sent_timer != NULL) {
-    app_timer_cancel(s_sent_timer);
-    s_sent_timer = NULL;
+static void cancel_status(void) {
+  if (s_status_timer != NULL) {
+    app_timer_cancel(s_status_timer);
+    s_status_timer = NULL;
   }
 }
+
+// Shows text in place of the note for ms
+static void show_status_for(char *text, uint32_t ms) {
+  cancel_status();
+  display_text(text);
+  s_status_timer = app_timer_register(ms, status_done, NULL);
+}
+
+static void show_error(char *text) { show_status_for(text, ERROR_SHOW_MS); }
 
 // Largest expected inbox and outbox message sizes
 static const uint32_t inbox_size = 2048;
@@ -106,7 +116,7 @@ static void send_pending_deletes(void *context) {
   AppMessageResult result = app_message_outbox_begin(&out_iter);
   if (result != APP_MSG_OK) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to app_message_outbox_begin");
-    display_text("Failed to reach phone");
+    show_error("Failed to reach phone");
     finish_exit_if_requested();
     return;
   }
@@ -116,7 +126,7 @@ static void send_pending_deletes(void *context) {
   result = app_message_outbox_send();
   if (result != APP_MSG_OK) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to send the delete message");
-    display_text("Failed to reach phone");
+    show_error("Failed to reach phone");
     finish_exit_if_requested();
     return;
   }
@@ -129,12 +139,25 @@ bool comm_is_exiting(void) { return s_exit_requested; }
 static int8_t s_pending_switch;
 // A switch was asked for and its note hasn't arrived yet
 static bool s_switching;
+// The selected line before the switch, back to it when the switch fails
+static uint8_t s_selected_before_switch;
+
+// The note stays: back to the line selected on it
+static void switch_failed(void) {
+  if (!s_switching) {
+    return;
+  }
+  s_switching = false;
+  selectedNote = s_selected_before_switch;
+  save_selected_note();
+}
 
 static void send_switch_note(int8_t step) {
   DictionaryIterator *out_iter;
   if (app_message_outbox_begin(&out_iter) != APP_MSG_OK) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to app_message_outbox_begin");
-    display_text("Failed to reach phone");
+    show_error("Failed to reach phone");
+    switch_failed();
     return;
   }
   int32_t value = step;
@@ -142,7 +165,8 @@ static void send_switch_note(int8_t step) {
   dict_write_end(out_iter);
   if (app_message_outbox_send() != APP_MSG_OK) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to send the switch message");
-    display_text("Failed to reach phone");
+    show_error("Failed to reach phone");
+    switch_failed();
   }
 }
 
@@ -150,7 +174,8 @@ void comm_switch_note(int8_t step) {
   if (s_sign_in_required || s_exit_requested) {
     return;
   }
-  cancel_sent_confirmation();
+  cancel_status();
+  s_selected_before_switch = selectedNote;
   // Coming from below starts at the top of the next note, coming from above
   // at the bottom of the previous one. The new note clamps the selection.
   selectedNote = step > 0 ? 0 : MAX_MESSAGES - 1;
@@ -171,6 +196,7 @@ void comm_switch_note(int8_t step) {
   if (!s_delete_in_flight) {
     // The batch didn't go, so the switch won't either
     s_pending_switch = 0;
+    switch_failed();
   }
 }
 
@@ -181,7 +207,7 @@ void comm_flush_and_exit(void) {
   }
 
   s_exit_requested = true;
-  cancel_sent_confirmation();
+  cancel_status();
   display_text("Saving...");
   s_exit_timer = app_timer_register(EXIT_TIMEOUT_MS, exit_timeout, NULL);
   if (s_delete_timer != NULL) {
@@ -205,7 +231,7 @@ static void handle_inbox(DictionaryIterator *iter) {
   Tuple *number_on_lines = dict_find(iter, MESSAGE_KEY_NumberOfLines);
 
   // Whatever came after the confirmation shows instead of the note
-  cancel_sent_confirmation();
+  cancel_status();
 
   s_sign_in_required = dict_find(iter, MESSAGE_KEY_SignInRequired) != NULL;
   if (s_sign_in_required) {
@@ -219,6 +245,12 @@ static void handle_inbox(DictionaryIterator *iter) {
     return;
   }
 
+  // The phone sends the error after this
+  if (dict_find(iter, MESSAGE_KEY_SwitchFailed) != NULL) {
+    switch_failed();
+    return;
+  }
+
   // A note sent before the queued deletes would bring deleted lines back.
   // The phone sends a fresh note after it applies the batch.
   if (s_pending_count > 0) {
@@ -228,13 +260,12 @@ static void handle_inbox(DictionaryIterator *iter) {
   if (!number_on_lines) {
     // The action was queued, the note changes once it is applied
     if (dict_find(iter, MESSAGE_KEY_Sent) != NULL) {
-      display_text("Sent");
-      s_sent_timer = app_timer_register(SENT_CONFIRM_MS, sent_confirmation_done, NULL);
+      show_status_for("Sent", SENT_CONFIRM_MS);
       return;
     }
     Tuple *status_tuple = dict_find(iter, MESSAGE_KEY_Status);
     if (status_tuple && status_tuple->type == TUPLE_CSTRING) {
-      display_text(status_tuple->value->cstring);
+      show_error(status_tuple->value->cstring);
     } else {
       display_text("Failed to load notes?");
     }
@@ -301,6 +332,19 @@ static void handle_inbox(DictionaryIterator *iter) {
 }
 
 static void inbox_received_handler(DictionaryIterator *iter, void *context) {
+  // The state of the phone's connection to the backend comes on its own and
+  // answers nothing the watch asked for
+  Tuple *online = dict_find(iter, MESSAGE_KEY_Online);
+  if (online != NULL) {
+    bool is_online = online->value->int32 != 0;
+    ui_set_online(is_online);
+    // Without a cached note there is nothing to show until it is back
+    if (!is_online && ui_is_loading()) {
+      display_text("Offline");
+    }
+    return;
+  }
+
   handle_inbox(iter);
   // With no batch queued, any reply (fresh note, status or sign in) answers the sent batch
   if (s_pending_count == 0) {
@@ -324,8 +368,13 @@ static void outbox_sent_handler(DictionaryIterator *iter, void *context) {
 static void outbox_failed_handler(DictionaryIterator *iter, AppMessageResult reason,
                                   void *context) {
   APP_LOG(APP_LOG_LEVEL_ERROR, "Outbox message failed: %d", (int)reason);
+  // Only the switch, or the delete batch it waits behind: other messages
+  // failing meanwhile don't stop the switch
+  if (s_pending_switch != 0 || dict_find(iter, MESSAGE_KEY_SwitchNote) != NULL) {
+    switch_failed();
+  }
   s_pending_switch = 0;
-  display_text("Failed to reach phone");
+  show_error("Failed to reach phone");
   s_delete_in_flight = false;
   finish_exit_if_requested();
 }
@@ -351,7 +400,7 @@ static void dictation_session_callback(DictationSession *session, DictationSessi
 }
 
 void start_dictation(void) {
-  cancel_sent_confirmation();
+  cancel_status();
   // NULL when the watch has no microphone or dictation isn't supported
   if (s_dictation_session == NULL) {
     display_text("Dictation unavailable");

@@ -9,6 +9,14 @@ static Window *s_main_window;
 static TextLayer *s_output_layer;
 static ScrollLayer *s_scroll_layer;
 static StatusBarLayer *s_status_bar;
+// The cloud in the status bar, crossed out while offline
+static BitmapLayer *s_connection_layer;
+// Offline until the phone says it's connected
+static bool s_online;
+// Nothing cached, waiting for the first note
+static bool s_loading;
+
+bool ui_is_loading(void) { return s_loading; }
 static char s_last_text[512];
 static GRect s_bounds;
 
@@ -19,6 +27,7 @@ static void set_longer_text_hidden(bool hide) {
 }
 
 static void show_text(char *text, const char *font_key) {
+  s_loading = false;
   Layer *layer = text_layer_get_layer(s_output_layer);
   layer_set_hidden(layer, false);
   set_longer_text_hidden(true);
@@ -57,6 +66,7 @@ void display_permission_required(void) {
 }
 
 void display_notes(void) {
+  s_loading = false;
   layer_set_hidden(text_layer_get_layer(s_output_layer), true);
   set_longer_text_hidden(true);
 
@@ -109,6 +119,34 @@ void scroll_to_selected_note(void) {
   scroll_layer_set_content_offset(s_scroll_layer, offset, true);
 }
 
+// The middle of the clock digits in the status bar, measured on screenshots:
+// round watches draw them lower than the middle of the bar
+#if defined(PBL_PLATFORM_CHALK)
+#define CLOCK_MIDDLE_Y 15
+#elif defined(PBL_PLATFORM_GABBRO)
+#define CLOCK_MIDDLE_Y 10
+#else
+#define CLOCK_MIDDLE_Y (STATUS_BAR_LAYER_HEIGHT / 2)
+#endif
+
+static GBitmap *s_cloud_online;
+static GBitmap *s_cloud_offline;
+
+// A cloud, crossed out when offline
+static void show_connection(void) {
+  bitmap_layer_set_bitmap(s_connection_layer, s_online ? s_cloud_online : s_cloud_offline);
+}
+
+void ui_set_online(bool online) {
+  if (online == s_online) {
+    return;
+  }
+  s_online = online;
+  if (s_connection_layer != NULL) {
+    show_connection();
+  }
+}
+
 static void window_load(Window *window) {
   Layer *window_layer = window_get_root_layer(window);
   GRect window_bounds = layer_get_bounds(window_layer);
@@ -130,6 +168,20 @@ static void window_load(Window *window) {
   status_bar_layer_set_colors(s_status_bar, GColorWhite, GColorBlack);
   layer_add_child(window_layer, status_bar_layer_get_layer(s_status_bar));
 
+  s_cloud_online = gbitmap_create_with_resource(RESOURCE_ID_IMAGE_CLOUD_ONLINE);
+  s_cloud_offline = gbitmap_create_with_resource(RESOURCE_ID_IMAGE_CLOUD_OFFLINE);
+  GSize cloud = gbitmap_get_bounds(s_cloud_online).size;
+  // At the right edge, on round screens right of the centered clock
+  int16_t cloud_x =
+      PBL_IF_ROUND_ELSE(window_bounds.size.w / 2 + 20, window_bounds.size.w - cloud.w - 4);
+  // The last row of the PNGs is blank
+  int16_t cloud_y = CLOCK_MIDDLE_Y - (cloud.h - 1) / 2;
+  s_connection_layer = bitmap_layer_create(GRect(cloud_x, cloud_y, cloud.w, cloud.h));
+  // Draws only the black pixels of the transparent PNGs
+  bitmap_layer_set_compositing_mode(s_connection_layer, GCompOpSet);
+  show_connection();
+  layer_add_child(window_layer, bitmap_layer_get_layer(s_connection_layer));
+
   scroll_layer_set_shadow_hidden(s_scroll_layer, true);
 
   GFont smallFont = fonts_get_system_font(FONT_KEY_GOTHIC_18);
@@ -148,6 +200,7 @@ static void window_load(Window *window) {
     display_notes();
   } else {
     display_text("Loading...");
+    s_loading = true;
   }
 }
 
@@ -163,6 +216,10 @@ static void window_unload(Window *window) {
   text_layer_destroy(s_output_layer);
   scroll_layer_destroy(s_scroll_layer);
   status_bar_layer_destroy(s_status_bar);
+  bitmap_layer_destroy(s_connection_layer);
+  s_connection_layer = NULL;
+  gbitmap_destroy(s_cloud_online);
+  gbitmap_destroy(s_cloud_offline);
 }
 
 void ui_init(ClickConfigProvider click_config) {
