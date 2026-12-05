@@ -44,6 +44,16 @@
           "name": "IMAGE_MENU_ICON",
           "file": "images/menu_icon.png",
           "menuIcon": true
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_CLOUD_ONLINE",
+          "file": "images/cloud_online.png"
+        },
+        {
+          "type": "bitmap",
+          "name": "IMAGE_CLOUD_OFFLINE",
+          "file": "images/cloud_offline.png"
         }
       ]
     },

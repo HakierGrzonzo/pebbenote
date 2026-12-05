@@ -10,7 +10,7 @@ static TextLayer *s_output_layer;
 static ScrollLayer *s_scroll_layer;
 static StatusBarLayer *s_status_bar;
 // The cloud in the status bar, crossed out while offline
-static Layer *s_connection_layer;
+static BitmapLayer *s_connection_layer;
 // Offline until the phone says it's connected
 static bool s_online;
 // Nothing cached, waiting for the first note
@@ -119,26 +119,12 @@ void scroll_to_selected_note(void) {
   scroll_layer_set_content_offset(s_scroll_layer, offset, true);
 }
 
-#define CLOUD_W 15
-#define CLOUD_H 10
+static GBitmap *s_cloud_online;
+static GBitmap *s_cloud_offline;
 
-// Two puffs on a flat base, shrunk by inset on each side
-static void fill_cloud(GContext *ctx, GColor color, int16_t inset) {
-  graphics_context_set_fill_color(ctx, color);
-  graphics_fill_circle(ctx, GPoint(4, 6), 3 - inset);
-  graphics_fill_circle(ctx, GPoint(9, 4), 4 - inset);
-  graphics_fill_rect(ctx, GRect(1 + inset, 6, 13 - 2 * inset, 4 - inset), 0, GCornerNone);
-}
-
-// A cloud, filled when online, outlined and crossed out when offline
-static void draw_connection(Layer *layer, GContext *ctx) {
-  fill_cloud(ctx, GColorBlack, 0);
-  if (s_online) {
-    return;
-  }
-  fill_cloud(ctx, GColorWhite, 1);
-  graphics_context_set_stroke_color(ctx, GColorBlack);
-  graphics_draw_line(ctx, GPoint(0, 0), GPoint(CLOUD_W - 1, CLOUD_H - 1));
+// A cloud, crossed out when offline
+static void show_connection(void) {
+  bitmap_layer_set_bitmap(s_connection_layer, s_online ? s_cloud_online : s_cloud_offline);
 }
 
 void ui_set_online(bool online) {
@@ -147,7 +133,7 @@ void ui_set_online(bool online) {
   }
   s_online = online;
   if (s_connection_layer != NULL) {
-    layer_mark_dirty(s_connection_layer);
+    show_connection();
   }
 }
 
@@ -172,13 +158,18 @@ static void window_load(Window *window) {
   status_bar_layer_set_colors(s_status_bar, GColorWhite, GColorBlack);
   layer_add_child(window_layer, status_bar_layer_get_layer(s_status_bar));
 
+  s_cloud_online = gbitmap_create_with_resource(RESOURCE_ID_IMAGE_CLOUD_ONLINE);
+  s_cloud_offline = gbitmap_create_with_resource(RESOURCE_ID_IMAGE_CLOUD_OFFLINE);
+  GSize cloud = gbitmap_get_bounds(s_cloud_online).size;
   // At the right edge, on round screens right of the centered clock
   int16_t cloud_x =
-      PBL_IF_ROUND_ELSE(window_bounds.size.w / 2 + 26, window_bounds.size.w - CLOUD_W - 4);
-  s_connection_layer =
-      layer_create(GRect(cloud_x, (STATUS_BAR_LAYER_HEIGHT - CLOUD_H) / 2, CLOUD_W, CLOUD_H));
-  layer_set_update_proc(s_connection_layer, draw_connection);
-  layer_add_child(window_layer, s_connection_layer);
+      PBL_IF_ROUND_ELSE(window_bounds.size.w / 2 + 26, window_bounds.size.w - cloud.w - 4);
+  s_connection_layer = bitmap_layer_create(
+      GRect(cloud_x, (STATUS_BAR_LAYER_HEIGHT - cloud.h) / 2, cloud.w, cloud.h));
+  // Draws only the black pixels of the transparent PNGs
+  bitmap_layer_set_compositing_mode(s_connection_layer, GCompOpSet);
+  show_connection();
+  layer_add_child(window_layer, bitmap_layer_get_layer(s_connection_layer));
 
   scroll_layer_set_shadow_hidden(s_scroll_layer, true);
 
@@ -214,8 +205,10 @@ static void window_unload(Window *window) {
   text_layer_destroy(s_output_layer);
   scroll_layer_destroy(s_scroll_layer);
   status_bar_layer_destroy(s_status_bar);
-  layer_destroy(s_connection_layer);
+  bitmap_layer_destroy(s_connection_layer);
   s_connection_layer = NULL;
+  gbitmap_destroy(s_cloud_online);
+  gbitmap_destroy(s_cloud_offline);
 }
 
 void ui_init(ClickConfigProvider click_config) {
