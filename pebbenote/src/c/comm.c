@@ -409,6 +409,14 @@ void start_dictation(void) {
   dictation_session_start(s_dictation_session);
 }
 
+// Without the phone, its backend is out of reach too
+static void app_connection_handler(bool connected) {
+  ui_set_phone_connected(connected);
+  if (!connected && ui_is_loading()) {
+    display_text("Offline");
+  }
+}
+
 void comm_init(void) {
   app_message_open(inbox_size, outbox_size);
   app_message_register_inbox_received(inbox_received_handler);
@@ -416,11 +424,18 @@ void comm_init(void) {
   app_message_register_outbox_sent(outbox_sent_handler);
   app_message_register_outbox_failed(outbox_failed_handler);
 
+  // Before the window loads: the cloud shows the state it starts with
+  ui_set_phone_connected(connection_service_peek_pebble_app_connection());
+  connection_service_subscribe((ConnectionHandlers){
+      .pebble_app_connection_handler = app_connection_handler,
+  });
+
   // Create new dictation session
   s_dictation_session = dictation_session_create(512, dictation_session_callback, NULL);
 }
 
 void comm_deinit(void) {
+  connection_service_unsubscribe();
   // Free the last session data
   dictation_session_destroy(s_dictation_session);
 }

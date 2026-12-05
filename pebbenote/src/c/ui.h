@@ -20,3 +20,6 @@ void scroll_to_selected_note(void);
 bool ui_is_loading(void);
 // Shows in the status bar whether the phone is connected to the backend
 void ui_set_online(bool online);
+// Shows the cloud as offline while the watch has no Bluetooth connection to
+// the phone app
+void ui_set_phone_connected(bool connected);
