@@ -138,7 +138,7 @@ jobs:
 
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          # Running a release again only publishes what is missing
+          # PyPI skips a version it already has (Re-run failed jobs after a partial release)
           skip-existing: true
 
   # Built without id-token, so the npm dependencies and the SDK build can
