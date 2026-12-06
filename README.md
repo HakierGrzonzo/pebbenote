@@ -117,7 +117,7 @@ publishing and the watchapp to the Rebble appstore. The store only trusts GitHub
 from a branch, so the watchapp signs in with the `PEBBLE_FIREBASE_REFRESH_TOKEN`
 secret of the `pebble-store` environment: the `refresh_token` in
 `~/.pebble-sdk/oauth_firebase/firebase_oauth_storage.json` after `pebble login`
-(replace it when the workflow says Firebase rejected it). It signs in to the whole
+(replace it when the workflow says the appstore refused the sign-in). It signs in to the whole
 store account, so the environment only allows `v*` tags (deployment tag rule). The watchapp
 release goes live at once, with the screenshots above. `pebbenote/scripts/publish.sh
 "<release notes>"` still publishes by hand (needs `pebble login`).

@@ -164,26 +164,24 @@ jobs:
 
       # The store only trusts GitHub OIDC tokens from a branch, this runs on a
       # tag: sign in with the Firebase refresh token from `pebble login`
-      # (refresh_token in ~/.pebble-sdk/oauth_firebase/firebase_oauth_storage.json)
+      # (refresh_token in ~/.pebble-sdk/oauth_firebase/firebase_oauth_storage.json).
+      # The id token given is already expired, so pebble-tool refreshes it.
       - name: Sign in to the appstore
         env:
           REFRESH_TOKEN: ${{ secrets.PEBBLE_FIREBASE_REFRESH_TOKEN }}
-          # Public key of the Pebble Firebase project, pebble-tool's default
-          FIREBASE_API_KEY: AIzaSyBZ9Cdvwwv9At2lPmc8TxyyEqSXGXejGvc
         run: |
           if [ -z "$REFRESH_TOKEN" ]; then
             echo "PEBBLE_FIREBASE_REFRESH_TOKEN is not set in the pebble-store environment"
             exit 1
           fi
-          id_token="$(curl -fsS "https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}" \
-            --data-urlencode grant_type=refresh_token \
-            --data-urlencode "refresh_token=${REFRESH_TOKEN}" | jq -r '.id_token // empty' || true)"
-          if [ -z "$id_token" ]; then
-            echo "Firebase gave no id_token for the refresh token, run pebble login and update the secret"
+          pebble login --id-token expired --refresh-token "$REFRESH_TOKEN" --expires-in 0
+          # A failed refresh only shows up as the store refusing the old token
+          status="$(pebble login --status)"
+          echo "$status"
+          if ! grep -q '^Developer link: linked$' <<< "$status"; then
+            echo "The appstore refused the sign-in, run pebble login and update the secret"
             exit 1
           fi
-          echo "::add-mask::${id_token}"
-          echo "PEBBLE_FIREBASE_ID_TOKEN=${id_token}" >> "$GITHUB_ENV"
 
       - name: Publish
         env:
