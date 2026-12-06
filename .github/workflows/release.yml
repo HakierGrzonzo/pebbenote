@@ -1,16 +1,24 @@
 name: Release
 
-# An annotated tag v<version> releases the CLI to PyPI and the watchapp to the
-# Pebble appstore, each only when it changed since the previous v* tag (version
-# bumps don't count). Both share the version, the tag message is the release
-# notes.
+# Run by hand on master with an annotated tag v<version> on master: releases
+# the CLI to PyPI and the watchapp to the Pebble appstore, each only when it
+# changed since the previous v* tag (version bumps don't count). Both share the
+# version, the tag message is the release notes. Runs on master rather than on
+# the tag, because the appstore trusts GitHub OIDC tokens of the master branch.
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Annotated tag to release, e.g. v1.6.1
+        required: true
+        type: string
 
 permissions:
   contents: read
+
+env:
+  TAG: ${{ inputs.tag }}
 
 jobs:
   prepare:
@@ -19,34 +27,54 @@ jobs:
       cli: ${{ steps.changed.outputs.cli }}
       watchapp: ${{ steps.changed.outputs.watchapp }}
       notes: ${{ steps.notes.outputs.notes }}
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      - name: Check the tag is on master
+        id: tag
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/master ]; then
+            echo "Run this on master, the appstore only trusts it"
+            exit 1
+          fi
+          if [[ "$TAG" != v* ]]; then
+            echo "$TAG is not a v<version> tag"
+            exit 1
+          fi
+          # checkout can leave a lightweight copy of the tag, get the real one
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          if ! git merge-base --is-ancestor "$TAG" HEAD; then
+            echo "$TAG is not on master"
+            exit 1
+          fi
+          git checkout --quiet "$TAG"
+          # The other jobs build this commit, not whatever the name means later
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Check the tag matches the versions
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           cli="$(sed -n 's/^version = "\(.*\)"/\1/p' cli/pyproject.toml)"
           watchapp="$(node -p 'require("./pebbenote/package.json").version')"
           if [ "$cli" != "$version" ] || [ "$watchapp" != "$version" ]; then
-            echo "Tag ${GITHUB_REF_NAME} does not match cli/pyproject.toml (${cli}) and pebbenote/package.json (${watchapp})"
+            echo "Tag ${TAG} does not match cli/pyproject.toml (${cli}) and pebbenote/package.json (${watchapp})"
             exit 1
           fi
 
       - name: Read the release notes from the tag
         id: notes
         run: |
-          # checkout can leave a lightweight copy of the tag, get the real one
-          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
-          if [ "$(git cat-file -t "${GITHUB_REF_NAME}")" != tag ]; then
-            echo "${GITHUB_REF_NAME} is not an annotated tag, its message is the release notes"
+          if [ "$(git cat-file -t "${TAG}")" != tag ]; then
+            echo "${TAG} is not an annotated tag, its message is the release notes"
             exit 1
           fi
           # The message after the tag headers, without the signature of a signed tag
-          notes="$(git cat-file tag "${GITHUB_REF_NAME}" | sed '1,/^$/d; /^-----BEGIN [A-Z ]*SIGNATURE-----$/,$d')"
+          notes="$(git cat-file tag "${TAG}" | sed '1,/^$/d; /^-----BEGIN [A-Z ]*SIGNATURE-----$/,$d')"
           if [ -z "$(echo "$notes" | tr -d '[:space:]')" ]; then
-            echo "${GITHUB_REF_NAME} has an empty message, it is the release notes"
+            echo "${TAG} has an empty message, it is the release notes"
             exit 1
           fi
           {
@@ -58,7 +86,7 @@ jobs:
       - name: Find what changed since the last release
         id: changed
         run: |
-          prev="$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          prev="$(git describe --tags --abbrev=0 --match 'v*' "${TAG}^" 2>/dev/null || true)"
           # Before unified versions the CLI had its own cli-v* tags
           cli_prev="${prev:-cli-v0.6.1}"
           for part in cli:"$cli_prev":cli watchapp:"$prev":pebbenote; do
@@ -79,6 +107,8 @@ jobs:
         working-directory: cli
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: actions/setup-python@v5
         with:
@@ -107,6 +137,9 @@ jobs:
           path: dist/
 
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # PyPI skips a version it already has (Re-run failed jobs after a partial release)
+          skip-existing: true
 
   # Built without id-token, so the npm dependencies and the SDK build can
   # never mint an appstore token
@@ -119,6 +152,8 @@ jobs:
         working-directory: pebbenote
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -146,7 +181,7 @@ jobs:
   watchapp-publish:
     needs: [prepare, watchapp-build]
     runs-on: ubuntu-latest
-    environment: pebble-store
+    # No environment: it would replace the branch in the OIDC token's subject
     permissions:
       contents: read
       # pebble publish signs in to the appstore with the GitHub OIDC token
@@ -157,6 +192,8 @@ jobs:
     steps:
       # For package.json, the screenshots and publish.sh, nothing gets installed
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
 
       - uses: actions/download-artifact@v4
         with:

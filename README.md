@@ -104,17 +104,24 @@ In dev the backend redirects `/watch` to the frontend dev server.
 `pebbenote/scripts/screenshots.sh [platform...]` retakes the screenshots in
 `pebbenote/screenshots/` on the emulators, signed in to the local stack as `dev`.
 Releases: bump `version` in both `cli/pyproject.toml` and `pebbenote/package.json`
-(they share it) and merge, then push an annotated tag, its message is the release notes:
+(they share it) and merge, then tag master with an annotated tag, its message is the
+release notes, and run the `Release` workflow on master with it:
 
 ```sh
-git tag -a v1.6.0 -m "<release notes>" && git push origin v1.6.0
+git switch master && git pull
+git tag -a v1.6.1 -m "<release notes>" && git push origin v1.6.1
+gh workflow run release.yml --ref master -f tag=v1.6.1
 ```
 
-The `Release` workflow (`.github/workflows/release.yml`) checks the tag matches both
-versions and publishes each part that changed since the previous `v*` tag (version
+The workflow (`.github/workflows/release.yml`) runs on master, not on the tag,
+because the appstore only trusts GitHub OIDC tokens of the master branch (the
+dashboard's Publish from GitHub Actions entry). It checks the tag is on master and
+matches both versions, and publishes each part that changed since the previous `v*` tag (version
 bumps don't count, see `scripts/changed-since.sh`): the CLI to PyPI and the watchapp
 to the Rebble appstore, both with GitHub OIDC, no tokens in the repo. The watchapp
-release goes live at once, with the screenshots above. `pebbenote/scripts/publish.sh
+release goes live at once, with the screenshots above. When a publish fails,
+use Re-run failed jobs on the run: PyPI skips a version it already has, but the
+appstore refuses one, so a new run for a tag the store already got fails there. `pebbenote/scripts/publish.sh
 "<release notes>"` still publishes by hand (needs `pebble login`).
 
 ### Git hooks
