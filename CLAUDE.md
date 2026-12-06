@@ -77,8 +77,11 @@ cd cli && poetry run python -m unittest discover -v
 
 No services needed, HTTP and auth are mocked.
 Tests live in the package but are excluded from the wheel and sdist.
-A `cli-v<version>` tag (matching `version` in `cli/pyproject.toml`) publishes
-the CLI to PyPI as `pebbenote-cli` through `.github/workflows/publish-cli.yml`.
+An annotated `v<version>` tag (matching `version` in both `cli/pyproject.toml` and
+`pebbenote/package.json`, which share it) releases through
+`.github/workflows/release.yml`: the CLI to PyPI as `pebbenote-cli` and the
+watchapp to the appstore, each only when it changed since the previous `v*` tag
+(`scripts/changed-since.sh`). The tag message is the store's release notes.
 
 ### Watchapp JS (`pebbenote/`)
 
@@ -166,7 +169,8 @@ An emulator stays signed in as the user it first got, whatever user a later
 run asks for: check whose note it shows before dictating into it, `pebble wipe`
 signs it out. `pebble transcribe "<text>"` keeps running and answers the
 dictation a Select press opens, a second Select confirms the text.
-`pebbenote/scripts/publish.sh "<release notes>"` publishes them to the store, as
-part of a release that goes live at once (bump the version first).
+`pebbenote/scripts/publish.sh "<release notes>"` publishes them to the store by hand, as
+part of a release that goes live at once (bump the version first); normally the
+`v<version>` tag does it.
 Local Postgres is at `127.0.0.1:5432`, password `postgres`
 (`PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres`).
