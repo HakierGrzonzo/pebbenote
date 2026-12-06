@@ -103,7 +103,7 @@ jobs:
           path: cli/.venv
           key: cli-venv-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('cli/poetry.lock') }}
 
-      - run: poetry install --no-root
+      - run: poetry install
       - run: poetry run python -m unittest discover -v
 
   keycloak-config:

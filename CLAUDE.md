@@ -76,6 +76,9 @@ cd cli && poetry run python -m unittest discover -v
 ```
 
 No services needed, HTTP and auth are mocked.
+Tests live in the package but are excluded from the wheel and sdist.
+A `cli-v<version>` tag (matching `version` in `cli/pyproject.toml`) publishes
+the CLI to PyPI as `pebbenote-cli` through `.github/workflows/publish-cli.yml`.
 
 ### Watchapp JS (`pebbenote/`)
 

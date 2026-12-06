@@ -1,6 +1,7 @@
 import io
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError
 from unittest import TestCase, mock
 from uuid import UUID
 
@@ -342,6 +343,31 @@ class MainTestCase(TestCase):
 
         self.login.assert_called_once_with(CONFIG)
         self.assertIn("Logged in", stderr)
+
+    def run_version(self):
+        stdout = io.StringIO()
+        with (
+            mock.patch("sys.argv", ["pebbenote", "--version"]),
+            redirect_stdout(stdout),
+            self.assertRaises(SystemExit),
+        ):
+            cli.main()
+        return stdout.getvalue().strip()
+
+    def test_version(self):
+        version = self.patch("pebbenote_cli.cli.version", return_value="1.2.3")
+
+        self.assertEqual(self.run_version(), "1.2.3")
+        version.assert_called_once_with("pebbenote-cli")
+        self.call.assert_not_called()
+
+    def test_version_without_package_metadata(self):
+        self.patch(
+            "pebbenote_cli.cli.version",
+            side_effect=PackageNotFoundError("pebbenote-cli"),
+        )
+
+        self.assertEqual(self.run_version(), "unknown")
 
     def test_completion_prints_the_shell_script(self):
         for shell in ("bash", "zsh", "fish"):
