@@ -3,8 +3,8 @@
 # bumps, so a release only publishes the parts with real changes.
 #
 # Exits 0 when <dir> changed between <prev-ref> and HEAD (or <prev-ref> doesn't
-# exist), 1 when it didn't. Lines setting "version" (pyproject.toml,
-# package.json, package-lock.json) don't count.
+# exist), 1 when it didn't. Lines setting "version" in the manifests
+# (pyproject.toml, package.json, package-lock.json) don't count.
 #
 # Usage: scripts/changed-since.sh <prev-ref> <dir>
 
@@ -22,12 +22,15 @@ if ! git rev-parse --verify --quiet "$prev^{commit}" >/dev/null; then
   exit 0
 fi
 
-changes=$(git diff --unified=0 "$prev" HEAD -- "$dir" |
+manifests=(":(glob)$dir/**/pyproject.toml" ":(glob)$dir/**/package.json" ":(glob)$dir/**/package-lock.json")
+excluded=("${manifests[@]/#:(glob)/:(exclude,glob)}")
+
+manifest_changes=$(git diff --unified=0 "$prev" HEAD -- "${manifests[@]}" |
   grep -E '^[+-]' |
   grep -vE '^(\+\+\+|---) ' |
   grep -vE '^[+-][[:space:]]*"?version"?[[:space:]]*[:=]' || true)
 
-if [ -n "$changes" ]; then
+if [ -n "$manifest_changes" ] || ! git diff --quiet "$prev" HEAD -- "$dir" "${excluded[@]}"; then
   echo "$dir changed since $prev" >&2
   exit 0
 fi
