@@ -3,7 +3,7 @@
 
 import argparse
 import sys
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 
 import argcomplete
 
@@ -201,9 +201,16 @@ def cmd_login(config, _args):
     print("Logged in.", file=sys.stderr)
 
 
+def installed_version():
+    try:
+        return version("pebbenote-cli")
+    except PackageNotFoundError:  # a checkout set up with --no-root
+        return "unknown"
+
+
 def main():
     parser = argparse.ArgumentParser(prog="pebbenote", description=__doc__)
-    parser.add_argument("--version", action="version", version=version("pebbenote-cli"))
+    parser.add_argument("--version", action="version", version=installed_version())
     sub = parser.add_subparsers(dest="command")
     # `pebbenote <note_id>` edits that note, so complete ids next to commands
     sub.completer = complete_note_ids
