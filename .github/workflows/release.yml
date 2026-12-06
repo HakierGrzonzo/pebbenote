@@ -43,8 +43,8 @@ jobs:
             echo "${GITHUB_REF_NAME} is not an annotated tag, its message is the release notes"
             exit 1
           fi
-          # subject and body leave out the signature of a signed tag
-          notes="$(git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "${GITHUB_REF_NAME}")"
+          # The message after the tag headers, without the signature of a signed tag
+          notes="$(git cat-file tag "${GITHUB_REF_NAME}" | sed '1,/^$/d; /^-----BEGIN [A-Z ]*SIGNATURE-----$/,$d')"
           if [ -z "$(echo "$notes" | tr -d '[:space:]')" ]; then
             echo "${GITHUB_REF_NAME} has an empty message, it is the release notes"
             exit 1
