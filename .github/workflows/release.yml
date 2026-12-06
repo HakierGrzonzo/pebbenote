@@ -147,10 +147,6 @@ jobs:
     needs: [prepare, watchapp-build]
     runs-on: ubuntu-latest
     environment: pebble-store
-    permissions:
-      contents: read
-      # pebble publish signs in to the appstore with the GitHub OIDC token
-      id-token: write
     defaults:
       run:
         working-directory: pebbenote
@@ -165,6 +161,29 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
       - run: uv tool install pebble-tool
+
+      # The store only trusts GitHub OIDC tokens from a branch, this runs on a
+      # tag: sign in with the Firebase refresh token from `pebble login`
+      # (refresh_token in ~/.pebble-sdk/oauth_firebase/firebase_oauth_storage.json)
+      - name: Sign in to the appstore
+        env:
+          REFRESH_TOKEN: ${{ secrets.PEBBLE_FIREBASE_REFRESH_TOKEN }}
+          # Public key of the Pebble Firebase project, pebble-tool's default
+          FIREBASE_API_KEY: AIzaSyBZ9Cdvwwv9At2lPmc8TxyyEqSXGXejGvc
+        run: |
+          if [ -z "$REFRESH_TOKEN" ]; then
+            echo "PEBBLE_FIREBASE_REFRESH_TOKEN is not set in the pebble-store environment"
+            exit 1
+          fi
+          id_token="$(curl -fsS "https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}" \
+            --data-urlencode grant_type=refresh_token \
+            --data-urlencode "refresh_token=${REFRESH_TOKEN}" | jq -r '.id_token // empty')"
+          if [ -z "$id_token" ]; then
+            echo "Firebase gave no id_token for the refresh token, run pebble login and update the secret"
+            exit 1
+          fi
+          echo "::add-mask::${id_token}"
+          echo "PEBBLE_FIREBASE_ID_TOKEN=${id_token}" >> "$GITHUB_ENV"
 
       - name: Publish
         env:

@@ -112,8 +112,12 @@ git tag -a v1.6.0 -m "<release notes>" && git push origin v1.6.0
 
 The `Release` workflow (`.github/workflows/release.yml`) checks the tag matches both
 versions and publishes each part that changed since the previous `v*` tag (version
-bumps don't count, see `scripts/changed-since.sh`): the CLI to PyPI and the watchapp
-to the Rebble appstore, both with GitHub OIDC, no tokens in the repo. The watchapp
+bumps don't count, see `scripts/changed-since.sh`): the CLI to PyPI with trusted
+publishing and the watchapp to the Rebble appstore. The store only trusts GitHub OIDC
+from a branch, so the watchapp signs in with the `PEBBLE_FIREBASE_REFRESH_TOKEN`
+secret of the `pebble-store` environment: the `refresh_token` in
+`~/.pebble-sdk/oauth_firebase/firebase_oauth_storage.json` after `pebble login`
+(update it after logging in again). The watchapp
 release goes live at once, with the screenshots above. `pebbenote/scripts/publish.sh
 "<release notes>"` still publishes by hand (needs `pebble login`).
 
