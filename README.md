@@ -119,8 +119,9 @@ dashboard's Publish from GitHub Actions entry). It checks the tag is on master a
 matches both versions, and publishes each part that changed since the previous `v*` tag (version
 bumps don't count, see `scripts/changed-since.sh`): the CLI to PyPI and the watchapp
 to the Rebble appstore, both with GitHub OIDC, no tokens in the repo. The watchapp
-release goes live at once, with the screenshots above. Running it again for the same
-tag publishes only what is missing (PyPI skips an existing version). `pebbenote/scripts/publish.sh
+release goes live at once, with the screenshots above. When a publish fails,
+use Re-run failed jobs on the run: PyPI skips a version it already has, but the
+appstore refuses one, so a new run for a tag the store already got fails there. `pebbenote/scripts/publish.sh
 "<release notes>"` still publishes by hand (needs `pebble login`).
 
 ### Git hooks
