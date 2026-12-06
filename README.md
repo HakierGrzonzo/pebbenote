@@ -189,7 +189,7 @@ the whole domain to `BE_PORT`. The allowed URLs are set on the `pebbenote-web`
 client. For another domain, change them in `keycloak/tofu/prod.tfvars` and
 apply, and set the issuer and `VITE_SITE_URL` (for the link preview image) in
 `fe/.env.production`. They are built into the image, so
-rebuild `be` after changing it.
+rebuild `be` after changing them.
 
 The API is under `/api`. `/note`, `/action` and `/instruction` without it
 still work for watchapps and CLIs released before the move, they are left out
