@@ -5,7 +5,7 @@
 # The release goes live right away: pebble publish always sets it published.
 # Bump the version in package.json first, the store rejects a repeated one.
 #
-# Needs: `pebble login`, the Pebble SDK, and `npm install` in pebbenote/.
+# Needs: `pebble login` (or, in GitHub Actions, the job's OIDC token), the Pebble SDK, and `npm install` in pebbenote/.
 # Builds the prod variant.
 #
 # Usage: pebbenote/scripts/publish.sh "<release notes>" [pebble publish args...]

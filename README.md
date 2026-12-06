@@ -103,9 +103,19 @@ In dev the backend redirects `/watch` to the frontend dev server.
 
 `pebbenote/scripts/screenshots.sh [platform...]` retakes the screenshots in
 `pebbenote/screenshots/` on the emulators, signed in to the local stack as `dev`.
-`pebbenote/scripts/publish.sh "<release notes>"` publishes a live release to the
-Rebble appstore with those screenshots replacing the store's (needs
-`pebble login` and a version bump in `pebbenote/package.json`).
+Releases: bump `version` in both `cli/pyproject.toml` and `pebbenote/package.json`
+(they share it) and merge, then push an annotated tag, its message is the release notes:
+
+```sh
+git tag -a v1.6.0 -m "<release notes>" && git push origin v1.6.0
+```
+
+The `Release` workflow (`.github/workflows/release.yml`) checks the tag matches both
+versions and publishes each part that changed since the previous `v*` tag (version
+bumps don't count, see `scripts/changed-since.sh`): the CLI to PyPI and the watchapp
+to the Rebble appstore, both with GitHub OIDC, no tokens in the repo. The watchapp
+release goes live at once, with the screenshots above. `pebbenote/scripts/publish.sh
+"<release notes>"` still publishes by hand (needs `pebble login`).
 
 ### Git hooks
 

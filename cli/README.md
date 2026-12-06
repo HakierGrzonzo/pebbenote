@@ -95,10 +95,4 @@ Login uses the Keycloak device flow. Tokens are stored in `$XDG_STATE_HOME/pebbe
 
 ## Releasing
 
-Bump `version` in `pyproject.toml` and merge it, then tag that commit:
-
-```sh
-git tag cli-v0.6.1 && git push origin cli-v0.6.1
-```
-
-The `Publish CLI` workflow checks the tag matches the version, builds and uploads to PyPI with trusted publishing (no token in the repo).
+The CLI shares its version with the watchapp and is released with an annotated `v<version>` tag, see Releasing in the top-level `README.md`. The `Release` workflow publishes it to PyPI with trusted publishing (no token in the repo) when `cli/` changed since the previous release.

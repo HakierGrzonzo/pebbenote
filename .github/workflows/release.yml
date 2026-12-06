@@ -1,0 +1,145 @@
+name: Release
+
+# An annotated tag v<version> releases the CLI to PyPI and the watchapp to the
+# Pebble appstore, each only when it changed since the previous v* tag (version
+# bumps don't count). Both share the version, the tag message is the release
+# notes.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      cli: ${{ steps.changed.outputs.cli }}
+      watchapp: ${{ steps.changed.outputs.watchapp }}
+      notes: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag matches the versions
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cli="$(sed -n 's/^version = "\(.*\)"/\1/p' cli/pyproject.toml)"
+          watchapp="$(node -p 'require("./pebbenote/package.json").version')"
+          if [ "$cli" != "$version" ] || [ "$watchapp" != "$version" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match cli/pyproject.toml (${cli}) and pebbenote/package.json (${watchapp})"
+            exit 1
+          fi
+
+      - name: Read the release notes from the tag
+        id: notes
+        run: |
+          # checkout can leave a lightweight copy of the tag, get the real one
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          if [ "$(git cat-file -t "${GITHUB_REF_NAME}")" != tag ]; then
+            echo "${GITHUB_REF_NAME} is not an annotated tag, its message is the release notes"
+            exit 1
+          fi
+          # The message after the tag headers, without the signature of a signed tag
+          notes="$(git cat-file tag "${GITHUB_REF_NAME}" | sed '1,/^$/d; /^-----BEGIN [A-Z ]*SIGNATURE-----$/,$d')"
+          if [ -z "$(echo "$notes" | tr -d '[:space:]')" ]; then
+            echo "${GITHUB_REF_NAME} has an empty message, it is the release notes"
+            exit 1
+          fi
+          {
+            echo "notes<<RELEASE_NOTES_EOF"
+            echo "$notes"
+            echo "RELEASE_NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Find what changed since the last release
+        id: changed
+        run: |
+          prev="$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          # Before unified versions the CLI had its own cli-v* tags
+          cli_prev="${prev:-cli-v0.6.1}"
+          for part in cli:"$cli_prev":cli watchapp:"$prev":pebbenote; do
+            IFS=: read -r name ref dir <<< "$part"
+            if scripts/changed-since.sh "${ref:-none}" "$dir"; then
+              echo "$name=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$name=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+  cli-build:
+    needs: prepare
+    if: needs.prepare.outputs.cli == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - run: pipx install poetry
+      - run: poetry install
+      - run: poetry run python -m unittest discover -v
+      - run: poetry build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: cli/dist/
+
+  cli-publish:
+    needs: cli-build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  watchapp:
+    needs: prepare
+    if: needs.prepare.outputs.watchapp == 'true'
+    runs-on: ubuntu-latest
+    environment: pebble-store
+    permissions:
+      contents: read
+      # pebble publish signs in to the appstore with the GitHub OIDC token
+      id-token: write
+    defaults:
+      run:
+        working-directory: pebbenote
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pebbenote/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install the Pebble SDK
+        run: |
+          uv tool install pebble-tool
+          pebble sdk install latest
+
+      - name: Publish
+        env:
+          NOTES: ${{ needs.prepare.outputs.notes }}
+        run: scripts/publish.sh "$NOTES"
