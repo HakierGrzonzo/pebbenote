@@ -1,6 +1,7 @@
 import io
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime
+from importlib.metadata import version
 from unittest import TestCase, mock
 from uuid import UUID
 
@@ -342,6 +343,18 @@ class MainTestCase(TestCase):
 
         self.login.assert_called_once_with(CONFIG)
         self.assertIn("Logged in", stderr)
+
+    def test_version(self):
+        stdout = io.StringIO()
+        with (
+            mock.patch("sys.argv", ["pebbenote", "--version"]),
+            redirect_stdout(stdout),
+            self.assertRaises(SystemExit),
+        ):
+            cli.main()
+
+        self.assertEqual(stdout.getvalue().strip(), version("pebbenote-cli"))
+        self.call.assert_not_called()
 
     def test_completion_prints_the_shell_script(self):
         for shell in ("bash", "zsh", "fish"):

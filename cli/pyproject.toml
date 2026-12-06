@@ -3,9 +3,18 @@ name = "pebbenote-cli"
 version = "0.6.1"
 description = "Command line client for pebbenote"
 authors = ["Grzegorz Koperwas <admin@grzegorzkoperwas.site>"]
-license = "GPL"
+license = "AGPL-3.0-only"
 readme = "README.md"
+homepage = "https://github.com/HakierGrzonzo/pebbenote"
+repository = "https://github.com/HakierGrzonzo/pebbenote"
+keywords = ["pebble", "notes", "cli"]
+classifiers = [
+    "Environment :: Console",
+    "Topic :: Text Editors",
+    "Topic :: Utilities",
+]
 packages = [{ include = "pebbenote_cli" }]
+exclude = ["pebbenote_cli/test_*.py"]
 
 [tool.poetry.dependencies]
 python = "^3.13"

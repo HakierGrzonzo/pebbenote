@@ -3,6 +3,7 @@
 
 import argparse
 import sys
+from importlib.metadata import version
 
 import argcomplete
 
@@ -202,6 +203,7 @@ def cmd_login(config, _args):
 
 def main():
     parser = argparse.ArgumentParser(prog="pebbenote", description=__doc__)
+    parser.add_argument("--version", action="version", version=version("pebbenote-cli"))
     sub = parser.add_subparsers(dest="command")
     # `pebbenote <note_id>` edits that note, so complete ids next to commands
     sub.completer = complete_note_ids

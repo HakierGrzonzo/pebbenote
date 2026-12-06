@@ -4,7 +4,13 @@ Opens a note in `$EDITOR` and syncs it with the backend when the editor quits. P
 
 ## Install
 
-As a shell command available everywhere (builds with Poetry's backend):
+From PyPI, as a shell command available everywhere:
+
+```sh
+pipx install pebbenote-cli   # `pipx upgrade pebbenote-cli` to update
+```
+
+From a checkout (builds with Poetry's backend):
 
 ```sh
 pipx install ./cli        # from the repo root; use `pipx install --force ./cli` to update
@@ -86,3 +92,13 @@ Login uses the Keycloak device flow. Tokens are stored in `$XDG_STATE_HOME/pebbe
 ```sh
 ./generate_client.sh   # uses http://localhost:8000/openapi.json, override with OPENAPI_URL
 ```
+
+## Releasing
+
+Bump `version` in `pyproject.toml` and merge it, then tag that commit:
+
+```sh
+git tag cli-v0.6.1 && git push origin cli-v0.6.1
+```
+
+The `Publish CLI` workflow checks the tag matches the version, builds and uploads to PyPI with trusted publishing (no token in the repo).
