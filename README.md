@@ -187,7 +187,8 @@ FastAPI serves the files on every path outside `/api`, with `index.html`
 for the frontend's own routes (like `/auth/callback` and `/shared/`). A reverse proxy sends
 the whole domain to `BE_PORT`. The allowed URLs are set on the `pebbenote-web`
 client. For another domain, change them in `keycloak/tofu/prod.tfvars` and
-apply, and set the issuer in `fe/.env.production`. It is built into the image, so
+apply, and set the issuer and `VITE_SITE_URL` (for the link preview image) in
+`fe/.env.production`. They are built into the image, so
 rebuild `be` after changing it.
 
 The API is under `/api`. `/note`, `/action` and `/instruction` without it
