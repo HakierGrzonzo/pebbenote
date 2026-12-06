@@ -108,8 +108,8 @@ jobs:
 
       - uses: pypa/gh-action-pypi-publish@release/v1
 
-  # Built without id-token, so the npm dependencies and the SDK build can
-  # never mint an appstore token
+  # Built outside the pebble-store environment, so the npm dependencies and
+  # the SDK build never see the appstore refresh token
   watchapp-build:
     needs: prepare
     if: needs.prepare.outputs.watchapp == 'true'

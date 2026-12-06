@@ -8,7 +8,7 @@
 # Needs: `pebble login` (or PEBBLE_FIREBASE_ID_TOKEN, as in CI) and
 # pebble-tool. Builds the prod variant, which also needs the Pebble SDK and
 # `npm install` in pebbenote/, unless PEBBENOTE_PBW names an already built one
-# (CI builds in a job without the token and only publishes here).
+# (CI builds in a job without the store secret and only publishes here).
 #
 # Usage: pebbenote/scripts/publish.sh "<release notes>" [pebble publish args...]
 
