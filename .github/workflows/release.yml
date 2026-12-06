@@ -108,15 +108,12 @@ jobs:
 
       - uses: pypa/gh-action-pypi-publish@release/v1
 
-  watchapp:
+  # Built without id-token, so the npm dependencies and the SDK build can
+  # never mint an appstore token
+  watchapp-build:
     needs: prepare
     if: needs.prepare.outputs.watchapp == 'true'
     runs-on: ubuntu-latest
-    environment: pebble-store
-    permissions:
-      contents: read
-      # pebble publish signs in to the appstore with the GitHub OIDC token
-      id-token: write
     defaults:
       run:
         working-directory: pebbenote
@@ -139,7 +136,38 @@ jobs:
           uv tool install pebble-tool
           pebble sdk install latest
 
+      - run: npm run build:prod
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pbw
+          path: pebbenote/build/pebbenote.pbw
+
+  watchapp-publish:
+    needs: [prepare, watchapp-build]
+    runs-on: ubuntu-latest
+    environment: pebble-store
+    permissions:
+      contents: read
+      # pebble publish signs in to the appstore with the GitHub OIDC token
+      id-token: write
+    defaults:
+      run:
+        working-directory: pebbenote
+    steps:
+      # For package.json, the screenshots and publish.sh, nothing gets installed
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pbw
+          path: pebbenote/build/
+
+      - uses: astral-sh/setup-uv@v6
+      - run: uv tool install pebble-tool
+
       - name: Publish
         env:
           NOTES: ${{ needs.prepare.outputs.notes }}
+          PEBBENOTE_PBW: build/pebbenote.pbw
         run: scripts/publish.sh "$NOTES"

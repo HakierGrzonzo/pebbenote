@@ -5,8 +5,10 @@
 # The release goes live right away: pebble publish always sets it published.
 # Bump the version in package.json first, the store rejects a repeated one.
 #
-# Needs: `pebble login` (or, in GitHub Actions, the job's OIDC token), the Pebble SDK, and `npm install` in pebbenote/.
-# Builds the prod variant.
+# Needs: `pebble login` (or, in GitHub Actions, the job's OIDC token) and
+# pebble-tool. Builds the prod variant, which also needs the Pebble SDK and
+# `npm install` in pebbenote/, unless PEBBENOTE_PBW names an already built one
+# (CI builds in a job without the token and only publishes here).
 #
 # Usage: pebbenote/scripts/publish.sh "<release notes>" [pebble publish args...]
 
@@ -22,7 +24,10 @@ shift
 APP_DIR=$(cd "$(dirname "$0")/.." && pwd)
 cd "$APP_DIR"
 
-npm run build:prod
+pbw=${PEBBENOTE_PBW:-build/pebbenote.pbw}
+if [ -z "${PEBBENOTE_PBW:-}" ]; then
+  npm run build:prod
+fi
 
 shopt -s nullglob
 screenshots=(screenshots/*.png)
@@ -32,7 +37,7 @@ if [ ${#screenshots[@]} -eq 0 ]; then
 fi
 
 pebble publish \
-  --pbw build/pebbenote.pbw \
+  --pbw "$pbw" \
   --non-interactive \
   --no-gif-all-platforms \
   --screenshots "${screenshots[@]}" \
