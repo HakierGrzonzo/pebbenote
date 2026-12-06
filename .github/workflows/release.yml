@@ -177,7 +177,7 @@ jobs:
           fi
           id_token="$(curl -fsS "https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}" \
             --data-urlencode grant_type=refresh_token \
-            --data-urlencode "refresh_token=${REFRESH_TOKEN}" | jq -r '.id_token // empty')"
+            --data-urlencode "refresh_token=${REFRESH_TOKEN}" | jq -r '.id_token // empty' || true)"
           if [ -z "$id_token" ]; then
             echo "Firebase gave no id_token for the refresh token, run pebble login and update the secret"
             exit 1
