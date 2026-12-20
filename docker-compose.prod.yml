@@ -130,8 +130,6 @@ services:
       <<: *be-env
       OTEL_SERVICE_NAME: pebbenote-scheduler
     depends_on:
-      db:
-        condition: service_healthy
       redis:
         condition: service_healthy
     restart: always

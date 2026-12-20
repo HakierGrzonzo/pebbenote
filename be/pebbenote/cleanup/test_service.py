@@ -4,7 +4,6 @@ from uuid import UUID
 
 from sqlalchemy import Select, delete, update
 from sqlalchemy.exc import DBAPIError
-from taskiq.schedule_sources import LabelScheduleSource
 
 from pebbenote.config import settings
 from pebbenote.db import as_user, get_test_db, get_test_owner_db
@@ -14,10 +13,11 @@ from pebbenote.notes.exceptions import NoteConflict
 from pebbenote.notes.repository import NoteRepository
 from pebbenote.notes.schemas import NoteEditModel, NoteUpdateModel
 from pebbenote.tables import InstructionRevision, Note, NoteRevision, utc_now
+from pebbenote.worker import scheduler
 
 from .repository import CleanupRepository
 from .service import CleanupService
-from .tasks import broker, cleanup_revisions_task
+from .tasks import cleanup_revisions_task
 
 KEPT = settings.HISTORY_REVISIONS
 
@@ -171,7 +171,7 @@ class CleanupRightsTestCase(IsolatedAsyncioTestCase):
 
 class CleanupScheduleTestCase(IsolatedAsyncioTestCase):
     async def test_the_scheduler_finds_it(self):
-        source = LabelScheduleSource(broker)
+        [source] = scheduler.sources
         await source.startup()
 
         self.assertIn(

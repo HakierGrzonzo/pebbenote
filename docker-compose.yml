@@ -183,8 +183,6 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://localhost:4318"
       OTEL_SERVICE_NAME: pebbenote-scheduler
     depends_on:
-      db:
-        condition: service_healthy
       redis:
         condition: service_healthy
     restart: on-failure
