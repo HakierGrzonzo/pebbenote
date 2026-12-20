@@ -119,7 +119,23 @@ services:
       redis:
         condition: service_healthy
     restart: always
-    entrypoint: poetry run taskiq worker pebbenote.worker:broker pebbenote.actions.tasks
+    entrypoint: poetry run taskiq worker pebbenote.worker:broker pebbenote.actions.tasks pebbenote.cleanup.tasks
+
+  # Queues the scheduled tasks for the worker, run only one
+  scheduler:
+    build:
+      context: ./be
+      target: base
+    environment:
+      <<: *be-env
+      OTEL_SERVICE_NAME: pebbenote-scheduler
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: always
+    entrypoint: poetry run taskiq scheduler pebbenote.worker:scheduler pebbenote.cleanup.tasks
 
 volumes:
   app_data:

@@ -1,7 +1,13 @@
 import asyncio
 
-from taskiq import SmartRetryMiddleware, TaskiqMessage, TaskiqMiddleware
+from taskiq import (
+    SmartRetryMiddleware,
+    TaskiqMessage,
+    TaskiqMiddleware,
+    TaskiqScheduler,
+)
 from taskiq.middlewares.opentelemetry_middleware import OpenTelemetryMiddleware
+from taskiq.schedule_sources import LabelScheduleSource
 from taskiq_redis import RedisAsyncResultBackend, RedisStreamBroker
 
 from .config import settings
@@ -42,3 +48,7 @@ broker = (
         OpenTelemetryMiddleware(),
     )
 )
+
+# Queues the tasks with a "schedule" label when they are due, the worker runs
+# them. One process of its own, a second one would queue everything twice.
+scheduler = TaskiqScheduler(broker, [LabelScheduleSource(broker)])
