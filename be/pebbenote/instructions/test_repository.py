@@ -49,7 +49,7 @@ class UserInstructionRepositoryTestCase(IsolatedAsyncioTestCase):
 
         self.assertEqual((await self.repository.get_instructions()).instructions, [])
 
-    async def test_version_is_the_number_of_revisions(self):
+    async def test_each_edit_raises_the_version(self):
         first = await self.replace(["a"])
         second = await self.replace(["a", "b"])
         theirs = await self.replace_theirs(["c"])

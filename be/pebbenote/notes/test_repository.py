@@ -253,7 +253,7 @@ class NoteRepositoryTestCase(IsolatedAsyncioTestCase):
 
         self.assertEqual([r.content for r in revisions], ["Edit 3", "Edit 4"])
 
-    async def test_version_is_the_number_of_revisions(self):
+    async def test_each_edit_raises_the_version(self):
         created = await self.repository.create_note(NoteEditModel(content="New"))
         self.assertEqual(created.version, 1)
 
