@@ -134,7 +134,10 @@ class EventHubTestCase(IsolatedAsyncioTestCase):
 
     async def add_revision(self, note_id) -> None:
         await self.db.execute(
-            "INSERT INTO note_revision (note_id, note_text) VALUES ($1, 'x')", note_id
+            "INSERT INTO note_revision (note_id, note_text, version) "
+            "SELECT $1, 'x', coalesce(max(version), 0) + 1 "
+            "FROM note_revision WHERE note_id = $1",
+            note_id,
         )
 
     async def assert_told(

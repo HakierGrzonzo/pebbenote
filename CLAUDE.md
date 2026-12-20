@@ -157,6 +157,12 @@ Edits name the version they are based on (`base_version` in `PATCH /api/note/{id
 and `PUT /api/instruction/`, the `version` of the last GET); an outdated one is a
 `409` with the current state.
 
+Scheduled tasks have a `schedule` label with a cron and are queued by the `scheduler`
+container. A new `tasks.py` has to be added to the `worker` command in both compose
+files, and to the `scheduler` command when something in it is scheduled. The nightly
+cleanup (`be/pebbenote/cleanup/`) deletes old revisions, so never derive anything
+from the number or the age of a note's revisions.
+
 Use a throwaway user for these tests, so the developer's own notes stay intact.
 
 Traces, metrics and logs land in Grafana at `localhost:3000` (the `otel-lgtm`

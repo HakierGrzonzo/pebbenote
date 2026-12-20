@@ -14,8 +14,8 @@ class NoteModel(BaseModel):
     title: str
     is_default: bool
     updated_at: datetime
-    # The number of revisions of the note, an edit has to name the one it is
-    # based on
+    # The number of the note's latest revision, an edit has to name the one it
+    # is based on
     version: int
     access: NoteAccess
 

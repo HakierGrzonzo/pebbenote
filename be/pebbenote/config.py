@@ -47,6 +47,9 @@ class AppSettings(BaseSettings):
     ACTION_STALE_SECONDS: float = 180
     # How many past revisions of the note the LLM sees, for undo and context
     HISTORY_REVISIONS: int = 10
+    # The cleanup keeps these, and any revision younger than this. Deleted notes
+    # lose all their revisions after as long.
+    REVISION_RETENTION_DAYS: int = 30
 
 
 settings = AppSettings()

@@ -27,8 +27,8 @@ app_url = _url(settings.POSTGRES_APP_USER, settings.POSTGRES_APP_PASSWORD)
 async_engine = create_async_engine(app_url, echo=settings.POSTGRES_LOG_QUERIES)
 async_session = async_sessionmaker(async_engine, expire_on_commit=True)
 
-# Sees every user's rows. Only for looking up who to tell about a change, never
-# for reading or writing notes.
+# Sees every user's rows. Only for work that isn't done for one user: looking up
+# who to tell about a change, and the cleanup. Never for a user's request.
 owner_engine = create_async_engine(
     owner_url, echo=settings.POSTGRES_LOG_QUERIES, pool_size=1
 )
@@ -61,10 +61,17 @@ async def get_db(user: CurrentUser) -> AsyncGenerator[AsyncSession, Any]:
         await session.commit()
 
 
+async def get_owner_db() -> AsyncGenerator[AsyncSession, Any]:
+    """Like get_db, as the owner of the tables"""
+    async with owner_session() as session:
+        yield session
+        await session.commit()
+
+
 @asynccontextmanager
-async def get_test_db(user: str | None = None):
+async def get_test_db(user: str | None = None, url: str = app_url):
     """A session of the user, all in one transaction that is rolled back"""
-    async_test_engine = create_async_engine(app_url, echo=settings.POSTGRES_LOG_QUERIES)
+    async_test_engine = create_async_engine(url, echo=settings.POSTGRES_LOG_QUERIES)
     async_test_session = async_sessionmaker(async_test_engine, expire_on_commit=True)
     async with (
         async_test_session(info={"user": user}) as session,
@@ -73,6 +80,11 @@ async def get_test_db(user: str | None = None):
         yield session
         await session.rollback()
     await async_test_engine.dispose()
+
+
+def get_test_owner_db(user: str | None = None):
+    """The same as the owner of the tables, row level security doesn't apply"""
+    return get_test_db(user, owner_url)
 
 
 @asynccontextmanager
@@ -101,6 +113,7 @@ async def with_share_token(session: AsyncSession, token: str):
 
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+OwnerDbSession = Annotated[AsyncSession, Depends(get_owner_db)]
 
 
 class Base(DeclarativeBase):

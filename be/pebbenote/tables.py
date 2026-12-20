@@ -7,6 +7,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Index,
+    Integer,
     Text,
     Uuid,
     false,
@@ -91,8 +92,16 @@ class Note(Base):
     # Empty until the first one is made: the first line stands in.
     title = mapped_column(Text, nullable=True)
 
+    # Set from Python so flushed objects keep a loaded value
+    created_at = mapped_column(
+        TIMESTAMP(timezone=True),
+        nullable=False,
+        default=utc_now,
+        server_default=func.clock_timestamp(),
+    )
+
     # Set when the user deletes the note, which then is gone for every query.
-    # Its revisions and actions are kept.
+    # Its actions are kept, its revisions until the cleanup deletes them.
     deleted_at = mapped_column(TIMESTAMP(timezone=True), nullable=True)
 
     # What the user in pebbenote.user, or the link token, may do with the
@@ -167,6 +176,8 @@ class NoteRevision(Base):
 
     note_id = mapped_column(ForeignKey(Note.note_id), nullable=False)
     note_text = mapped_column(Text, nullable=False)
+    # Counts up from 1 for each note. Stored, as old revisions get deleted.
+    version = mapped_column(Integer, nullable=False)
 
     # Empty for edits made outside of the LLM, like deleting lines on the watch
     note_action_id = mapped_column(
@@ -184,7 +195,9 @@ class NoteRevision(Base):
     note: Mapped[Note] = relationship(back_populates="revisions")
     action: Mapped[NoteAction | None] = relationship(back_populates="revision")
 
-    __table_args__ = (Index("ix_note_revision_note_created", "note_id", "created_at"),)
+    __table_args__ = (
+        Index("uq_note_revision_note_version", "note_id", "version", unique=True),
+    )
 
 
 class InstructionList(Base):
@@ -215,6 +228,8 @@ class InstructionRevision(Base):
         ForeignKey(InstructionList.instruction_list_id), nullable=False
     )
     instructions: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False)
+    # Counts up from 1 for each list. Stored, as old revisions get deleted.
+    version = mapped_column(Integer, nullable=False)
 
     # Set from Python so flushed objects keep a loaded value
     created_at = mapped_column(
@@ -228,7 +243,10 @@ class InstructionRevision(Base):
 
     __table_args__ = (
         Index(
-            "ix_instruction_revision_list_created", "instruction_list_id", "created_at"
+            "uq_instruction_revision_list_version",
+            "instruction_list_id",
+            "version",
+            unique=True,
         ),
     )
 

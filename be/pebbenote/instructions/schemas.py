@@ -7,8 +7,8 @@ InstructionText = Annotated[str, StringConstraints(strip_whitespace=True, min_le
 
 class InstructionsModel(BaseModel):
     instructions: list[str]
-    # The number of revisions of the list, an edit has to name the one it is
-    # based on
+    # The number of the list's latest revision, an edit has to name the one it
+    # is based on
     version: int
 
 

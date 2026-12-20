@@ -57,6 +57,26 @@ from the old `pebbenote-realm.json` must be adopted once with
 The sign-in pages use the `pebbenote` theme from `keycloak/themes/`, which
 compose mounts into the Keycloak container.
 
+The `scheduler` container queues the tasks that run on a schedule, the worker runs
+them. Every night at 03:00 UTC old revisions are deleted: a note keeps its latest 10
+(`HISTORY_REVISIONS`) and everything from the last 30 days (`REVISION_RETENTION_DAYS`),
+the instructions keep only the current one, and notes deleted more than 30 days ago
+lose all their revisions. To start the cleanup by hand:
+
+```bash
+docker compose exec -T worker poetry run python - <<'EOF'
+import asyncio
+from pebbenote.cleanup.tasks import broker, cleanup_revisions_task
+
+async def main():
+    await broker.startup()
+    await cleanup_revisions_task.kiq()
+    await broker.shutdown()
+
+asyncio.run(main())
+EOF
+```
+
 Traces, metrics and logs of the API and the worker go over OpenTelemetry to the
 `otel-lgtm` container: open Grafana at http://localhost:3000 and use Explore
 (Tempo for traces, Prometheus for metrics, Loki for logs). One dictation is one

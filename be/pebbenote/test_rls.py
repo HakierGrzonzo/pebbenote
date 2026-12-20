@@ -37,9 +37,13 @@ class RowLevelSecurityTestCase(IsolatedAsyncioTestCase):
                     note_action_id=self.action_id, note_id=self.note_id, action_text="x"
                 )
             )
-            self.session.add(NoteRevision(note_id=self.note_id, note_text="x"))
             self.session.add(
-                InstructionRevision(instruction_list_id=self.list_id, instructions=[])
+                NoteRevision(note_id=self.note_id, note_text="x", version=1)
+            )
+            self.session.add(
+                InstructionRevision(
+                    instruction_list_id=self.list_id, instructions=[], version=1
+                )
             )
             await self.session.flush()
         self.session.expunge_all()
@@ -78,13 +82,17 @@ class RowLevelSecurityTestCase(IsolatedAsyncioTestCase):
             await self.session.flush()
 
     async def test_cannot_add_to_another_users_note(self):
-        self.session.add(NoteRevision(note_id=self.note_id, note_text="mine now"))
+        self.session.add(
+            NoteRevision(note_id=self.note_id, note_text="mine now", version=2)
+        )
         with self.assertRaises(DBAPIError):
             await self.session.flush()
 
     async def test_cannot_add_to_another_users_instructions(self):
         self.session.add(
-            InstructionRevision(instruction_list_id=self.list_id, instructions=["x"])
+            InstructionRevision(
+                instruction_list_id=self.list_id, instructions=["x"], version=2
+            )
         )
         with self.assertRaises(DBAPIError):
             await self.session.flush()
@@ -100,8 +108,12 @@ class SharingRowLevelSecurityTestCase(IsolatedAsyncioTestCase):
         self.session.add(Note(note_id=self.note_id, is_default=True))
         self.session.add(Note(note_id=self.other_note_id))
         await self.session.flush()
-        self.session.add(NoteRevision(note_id=self.note_id, note_text="shared"))
-        self.session.add(NoteRevision(note_id=self.other_note_id, note_text="mine"))
+        self.session.add(
+            NoteRevision(note_id=self.note_id, note_text="shared", version=1)
+        )
+        self.session.add(
+            NoteRevision(note_id=self.other_note_id, note_text="mine", version=1)
+        )
         self.read_share = NoteShare(
             note_id=self.note_id, access=ShareAccess.read, token="read-token"
         )
@@ -151,7 +163,9 @@ class SharingRowLevelSecurityTestCase(IsolatedAsyncioTestCase):
             with_share_token(self.session, "write-token"),
         ):
             await self.assert_denied(
-                lambda: self.add(NoteRevision(note_id=self.note_id, note_text="x"))
+                lambda: self.add(
+                    NoteRevision(note_id=self.note_id, note_text="x", version=2)
+                )
             )
 
     async def test_a_revoked_link_shows_nothing(self):
@@ -178,7 +192,9 @@ class SharingRowLevelSecurityTestCase(IsolatedAsyncioTestCase):
         async with as_user(self.session, "friend"):
             await self.join(self.write_share_id, "write-token")
             self.assertEqual(await self.notes(), {self.note_id})
-            self.session.add(NoteRevision(note_id=self.note_id, note_text="edit"))
+            self.session.add(
+                NoteRevision(note_id=self.note_id, note_text="edit", version=2)
+            )
             self.session.add(NoteAction(note_id=self.note_id, action_text="add x"))
             await self.session.flush()
 
