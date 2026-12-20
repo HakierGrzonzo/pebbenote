@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any, Protocol
 
 from pydantic import BaseModel
-from sqlalchemy import CTE, Select, desc, func
+from sqlalchemy import CTE, Select, desc
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -25,24 +25,19 @@ class VersionConflict(Exception):
 def latest_revisions(
     parent_id: InstrumentedAttribute[Any],
     revision_id: InstrumentedAttribute[Any],
-    created_at: InstrumentedAttribute[Any],
+    version: InstrumentedAttribute[Any],
 ) -> CTE:
     """
-    The latest revision of each parent, by created_at then id, with its
-    version: the number of that revision. Columns: parent_id, revision_id and
-    version, to join the parent and the revision on.
+    The id of the latest revision of each parent. Columns: parent_id and
+    revision_id, to join the parent and the revision on.
     """
-    version = func.row_number().over(
-        partition_by=parent_id, order_by=(created_at, revision_id)
-    )
     return (
         Select(
             parent_id.label("parent_id"),
             revision_id.label("revision_id"),
-            version.label("version"),
         )
         .ext(distinct_on(parent_id))
-        .order_by(parent_id, desc(created_at), desc(revision_id))
+        .order_by(parent_id, desc(version))
         .cte("latest_revision")
     )
 

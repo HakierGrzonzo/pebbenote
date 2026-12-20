@@ -14,20 +14,20 @@ from .schemas import InstructionsEditModel, InstructionsModel
 class UserInstructionRepository:
     """
     The standing instructions of the user. Versioned like a note: the list is
-    its latest revision, the version is the number of that revision.
+    its latest revision, which holds the version.
     """
 
     def __init__(self, session: DbSession) -> None:
         self.session = session
 
-    def _select_list(self) -> Select[tuple[InstructionList, InstructionRevision, int]]:
+    def _select_list(self) -> Select[tuple[InstructionList, InstructionRevision]]:
         latest = latest_revisions(
             InstructionRevision.instruction_list_id,
             InstructionRevision.instruction_revision_id,
-            InstructionRevision.created_at,
+            InstructionRevision.version,
         )
         return (
-            Select(InstructionList, InstructionRevision, latest.c.version)
+            Select(InstructionList, InstructionRevision)
             .join(latest, latest.c.parent_id == InstructionList.instruction_list_id)
             .join(
                 InstructionRevision,
@@ -48,13 +48,15 @@ class UserInstructionRepository:
 
         if list_id is not None:
             self.session.add(
-                InstructionRevision(instruction_list_id=list_id, instructions=[])
+                InstructionRevision(
+                    instruction_list_id=list_id, instructions=[], version=1
+                )
             )
             await self.session.flush()
 
     async def _raw_get_instructions(
         self,
-    ) -> tuple[InstructionList, InstructionRevision, int]:
+    ) -> tuple[InstructionList, InstructionRevision]:
         query = self._select_list()
 
         row = (await self.session.execute(query)).one_or_none()
@@ -64,13 +66,15 @@ class UserInstructionRepository:
             await self._create_list()
             row = (await self.session.execute(query)).one()
 
-        instruction_list, revision, version = row
-        return instruction_list, revision, version
+        instruction_list, revision = row
+        return instruction_list, revision
 
     async def get_instructions(self) -> InstructionsModel:
-        _, revision, version = await self._raw_get_instructions()
+        _, revision = await self._raw_get_instructions()
 
-        return InstructionsModel(instructions=revision.instructions, version=version)
+        return InstructionsModel(
+            instructions=revision.instructions, version=revision.version
+        )
 
     async def claim_version(self, base_version: int) -> InstructionsModel:
         """
@@ -79,7 +83,7 @@ class UserInstructionRepository:
         they are now, when that is no longer the latest version. Otherwise the
         list is locked for the caller's write, until the transaction ends.
         """
-        instruction_list, _, _ = await self._raw_get_instructions()
+        instruction_list, _ = await self._raw_get_instructions()
         return await claim_version(
             lambda: self._lock_list(instruction_list.instruction_list_id),
             self.get_instructions,
@@ -99,11 +103,12 @@ class UserInstructionRepository:
         Makes the texts the instructions of the user. The caller has claimed
         the version they are based on.
         """
-        instruction_list, _, _ = await self._raw_get_instructions()
+        instruction_list, latest = await self._raw_get_instructions()
         self.session.add(
             InstructionRevision(
                 instruction_list_id=instruction_list.instruction_list_id,
                 instructions=instruction_texts,
+                version=latest.version + 1,
             )
         )
         await self.session.flush()

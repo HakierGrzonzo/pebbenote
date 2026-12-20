@@ -52,11 +52,14 @@ class AudienceRepository:
             (note.share_tokens if is_token else note.users).add(key)
 
         latest = latest_revisions(
-            NoteRevision.note_id, NoteRevision.note_revision_id, NoteRevision.created_at
+            NoteRevision.note_id, NoteRevision.note_revision_id, NoteRevision.version
         )
         versions = (
             Select(
-                latest.c.parent_id, latest.c.version, Note.title, NoteRevision.note_text
+                latest.c.parent_id,
+                NoteRevision.version,
+                Note.title,
+                NoteRevision.note_text,
             )
             .join(Note, Note.note_id == latest.c.parent_id)
             .join(NoteRevision, NoteRevision.note_revision_id == latest.c.revision_id)

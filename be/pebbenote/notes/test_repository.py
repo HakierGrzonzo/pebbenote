@@ -34,7 +34,9 @@ class NoteRepositoryTestCase(IsolatedAsyncioTestCase):
         await self.session.flush()
         self.session.add_all(
             [
-                NoteRevision(note_id=uuid_gen["note", i], note_text="Some text")
+                NoteRevision(
+                    note_id=uuid_gen["note", i], note_text="Some text", version=1
+                )
                 for i in indexes
             ]
         )
